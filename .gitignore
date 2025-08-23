@@ -1,0 +1,53 @@
+# 1. Создаем директорию проекта
+mkdir 1337b04rd
+cd 1337b04rd
+
+# 2. Инициализируем Go модуль
+go mod init github.com/your-username/1337b04rd
+
+# 3. Инициализируем Git репозиторий
+git init
+
+# 4. Создаем .gitignore
+cat > .gitignore << EOF
+# Binaries
+1337b04rd
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with go test -c
+*.test
+
+# Output of the go coverage tool
+*.out
+
+# Go workspace file
+go.work
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Environment files
+.env
+.env.local
+
+# Database files
+*.db
+*.sqlite
+
+# Temporary files
+/tmp/
+EOF

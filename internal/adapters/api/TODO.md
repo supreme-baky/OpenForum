@@ -1,0 +1,1 @@
+└── rickmorty_client.go   # Клиент для Rick&Morty API
