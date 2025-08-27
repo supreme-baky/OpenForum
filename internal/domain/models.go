@@ -18,7 +18,7 @@ type Post struct {
 type Comment struct {
 	ID              int64
 	Text            string
-	PostID          string // FK reference Post id
+	PostID          int64 // FK reference Post id
 	ParentCommentID *int64 // for replies, * makes it nil (NULL for db) to differentiate from comments (where it is nil)
 	UserName        string
 	UserAvatar      string
