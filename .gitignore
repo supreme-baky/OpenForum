@@ -3,7 +3,7 @@ mkdir 1337b04rd
 cd 1337b04rd
 
 # 2. Инициализируем Go модуль
-go mod init github.com/your-username/1337b04rd
+go mod init 1337b04rd
 
 # 3. Инициализируем Git репозиторий
 git init

@@ -1,13 +1,12 @@
 package database
 
 import (
+	"1337b04rd/config"
 	"context"
 	"database/sql"
 	"fmt"
 	"log/slog"
 	"time"
-
-	"1337b04rd/config"
 
 	_ "github.com/lib/pq" // PostgreSQL драйвер
 )
