@@ -55,14 +55,6 @@ func main() {
 	// postSvc := service.NewPostService(postRepo, commentRepo)
 	// sessionSvc := service.NewSessionService(sessionRepo)
 
-	// postHandler := handlers.NewPostHandler(postSvc	)
-
-	// mux := http.NewServeMux()
-
-	// postRepo := repository.NewPostRepo(db)
-	// commentRepo := repository.NewCommentRepo(db)
-
-	// postSvc := service.NewPostService(postRepo, commentRepo)
 	// postHandler := handlers.NewPostHandler(postSvc)
 
 	// mux := http.NewServeMux()

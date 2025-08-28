@@ -1,1 +1,83 @@
 package service
+
+import (
+	"1337b04rd/internal/domain"
+	"context"
+	"errors"
+	"time"
+)
+
+type PostService struct {
+	postRepo    domain.PostRepository
+	commentRepo domain.CommentRepository
+}
+
+func NewPostService(postRepo domain.PostRepository, commentRepo domain.CommentRepository) *PostService {
+	return &PostService{postRepo: postRepo, commentRepo: commentRepo}
+}
+
+// Create new post
+func (s *PostService) CreatePost(ctx context.Context, post *domain.Post) error {
+	post.CreatedAt = time.Now()
+	post.UpdatedAt = time.Now()
+	return s.postRepo.Save(ctx, post)
+}
+
+// Get a post + its comments
+func (s *PostService) GetPostWithComments(ctx context.Context, postID int64) (*domain.Post, []*domain.Comment, error) {
+	post, err := s.postRepo.FindByID(ctx, postID)
+	if err != nil {
+		return nil, nil, err
+	}
+	comments, err := s.commentRepo.FindByPostID(ctx, postID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return post, comments, nil
+}
+
+// Replace username everywhere (posts + comments)
+func (s *PostService) UpdateUserName(ctx context.Context, oldName, newName string) error {
+	if oldName == "" || newName == "" {
+		return errors.New("invalid name update")
+	}
+	// Update across posts
+	if err := s.postRepo.UpdateUserName(ctx, oldName, newName); err != nil {
+		return err
+	}
+	// Update across comments
+	if err := s.commentRepo.UpdateUserName(ctx, oldName, newName); err != nil {
+		return err
+	}
+	return nil
+}
+
+// Delete old posts according to rules
+func (s *PostService) CleanupExpiredPosts(ctx context.Context) error {
+	now := time.Now()
+	posts, err := s.postRepo.FindAllActive(ctx)
+	if err != nil {
+		return err
+	}
+
+	for _, p := range posts {
+		comments, err := s.commentRepo.FindByPostID(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+
+		if len(comments) == 0 {
+			// Delete post if no comments after 10 minutes
+			if now.Sub(p.CreatedAt) > 10*time.Minute {
+				_ = s.postRepo.DeleteByID(ctx, p.ID)
+			}
+		} else {
+			// Check last comment time
+			latest := comments[len(comments)-1].CreatedAt
+			if now.Sub(latest) > 15*time.Minute {
+				_ = s.postRepo.DeleteByID(ctx, p.ID)
+			}
+		}
+	}
+	return nil
+}

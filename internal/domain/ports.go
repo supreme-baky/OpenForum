@@ -14,6 +14,7 @@ type PostRepository interface {
 	FindAllArchived(ctx context.Context) ([]*Post, error)
 	GetPostsForCleanup(ctx context.Context, noCommentsLifetime, withCommentsLifetime time.Duration) ([]*Post, error)
 	DeleteByID(ctx context.Context, id int64) error
+	UpdateUserName(ctx context.Context, oldName, newName string) error
 }
 
 // CommentRepository определяет контракт для работы с хранилищем комментариев.

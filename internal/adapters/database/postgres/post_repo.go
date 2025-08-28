@@ -1,13 +1,12 @@
 package database
 
 import (
+	"1337b04rd/internal/domain"
 	"context"
 	"database/sql"
 	"fmt"
 	"log/slog"
 	"time"
-
-	"1337b04rd/internal/domain"
 )
 
 // PostRepository реализует интерфейс domain.PostRepository
@@ -197,4 +196,14 @@ func (r *PostRepository) findPosts(ctx context.Context, query string, args ...in
 	}
 
 	return posts, nil
+}
+
+func (r *PostRepository) UpdateUserName(ctx context.Context, oldName, newName string) error {
+	query := `
+		UPDATE posts
+		SET user_name = ?
+		WHERE user_name = ?
+	`
+	_, err := r.db.ExecContext(ctx, query, newName, oldName)
+	return err
 }
