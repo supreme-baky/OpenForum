@@ -202,8 +202,8 @@ func (r *PostRepository) findPosts(ctx context.Context, query string, args ...in
 func (r *PostRepository) UpdateUserName(ctx context.Context, oldName, newName string) error {
 	query := `
 		UPDATE posts
-		SET user_name = ?
-		WHERE user_name = ?
+		SET user_name = $1
+		WHERE user_name = $2
 	`
 	_, err := r.db.ExecContext(ctx, query, newName, oldName)
 	return err
