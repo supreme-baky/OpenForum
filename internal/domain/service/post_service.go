@@ -1,10 +1,11 @@
 package service
 
 import (
-	"1337b04rd/internal/domain"
 	"context"
 	"errors"
 	"time"
+
+	"1337b04rd/internal/domain"
 )
 
 type PostService struct {

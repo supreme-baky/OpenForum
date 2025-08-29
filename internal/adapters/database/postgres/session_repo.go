@@ -1,9 +1,10 @@
 package database
 
 import (
-	"1337b04rd/internal/domain"
 	"context"
 	"database/sql"
+
+	"1337b04rd/internal/domain"
 )
 
 type sessionRepo struct {

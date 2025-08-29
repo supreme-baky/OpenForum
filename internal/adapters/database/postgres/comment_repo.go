@@ -1,10 +1,11 @@
 package database
 
 import (
-	"1337b04rd/internal/domain"
 	"context"
 	"database/sql"
 	"time"
+
+	"1337b04rd/internal/domain"
 )
 
 type commentRepo struct {

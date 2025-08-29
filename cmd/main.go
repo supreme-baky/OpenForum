@@ -1,12 +1,13 @@
 package main
 
 import (
-	"1337b04rd/config"
-	database "1337b04rd/internal/adapters/database/postgres"
 	"flag"
 	"fmt"
 	"log/slog"
 	"os"
+
+	"1337b04rd/config"
+	database "1337b04rd/internal/adapters/database/postgres"
 )
 
 func main() {

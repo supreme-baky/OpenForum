@@ -1,12 +1,13 @@
 package database
 
 import (
-	"1337b04rd/internal/domain"
 	"context"
 	"database/sql"
 	"fmt"
 	"log/slog"
 	"time"
+
+	"1337b04rd/internal/domain"
 )
 
 // PostRepository реализует интерфейс domain.PostRepository
