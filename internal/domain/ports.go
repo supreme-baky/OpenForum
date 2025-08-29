@@ -42,4 +42,7 @@ type ImageStorage interface {
 // AvatarProvider определяет контракт для получения аватарок из внешнего источника.
 type AvatarProvider interface {
 	GetRandomIdentity(ctx context.Context) (*UserIdentity, error)
+	GetUniqueIdentity(ctx context.Context, usedAvatars map[string]bool) (*UserIdentity, error)
+	GetTotalCharacters(ctx context.Context) (int, error)
+	Health(ctx context.Context) error
 }
