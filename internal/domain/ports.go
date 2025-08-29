@@ -22,6 +22,7 @@ type CommentRepository interface {
 	Save(ctx context.Context, comment *Comment) error
 	FindByPostID(ctx context.Context, postID int64) ([]*Comment, error)
 	GetLastCommentTime(ctx context.Context, postID int64) (time.Time, bool, error)
+	UpdateUserName(ctx context.Context, oldName, newName string) error
 }
 
 // SessionRepository определяет контракт для работы с хранилищем сессий.
