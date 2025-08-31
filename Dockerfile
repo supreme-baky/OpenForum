@@ -1,5 +1,5 @@
 # Используем официальный Go образ для сборки
-FROM golang:1.21-alpine AS builder
+FROM golang:1.24-alpine AS builder
 
 # Устанавливаем необходимые пакеты для сборки
 RUN apk add --no-cache git ca-certificates
@@ -17,7 +17,7 @@ RUN go mod download
 COPY . .
 
 # Собираем приложение согласно требованиям проекта
-RUN CGO_ENABLED=0 GOOS=linux go build -o 1337b04rd ./cmd/1337b04rd
+RUN CGO_ENABLED=0 GOOS=linux go build -o 1337b04rd ./cmd/main.go
 
 # Финальный образ
 FROM alpine:latest
@@ -29,9 +29,9 @@ WORKDIR /app
 
 # Копируем скомпилированное приложение из builder образа
 COPY --from=builder /app/1337b04rd .
-
+COPY ./internal/adapters/database/migrations ./internal/adapters/database/migrations
 # Копируем веб-шаблоны
-COPY --from=builder /app/web ./web
+COPY templates /app/templates
 
 # Открываем порт по умолчанию
 EXPOSE 8080
