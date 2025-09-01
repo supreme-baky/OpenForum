@@ -3,69 +3,155 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Post Page</title>
+    <title>{{.Title}}</title>
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 0;
-            padding: 0;
-            background-color: #E6E9F5;
-        }
+    /* Основные стили комментариев */
+    body {
+        font-family: Arial, sans-serif;
+        background-color: #f4f7fc;
+        color: #333;
+        margin: 0;
+        padding: 0;
+    }
 
-        header {
-            text-align: center;
-        }
+    h1, h2, h3 {
+        color: #4a6bdf;
+    }
 
-        main {
-            margin: 10px;
-        }
+    header {
+        background: #4a6bdf;
+        color: #fff;
+        padding: 20px;
+        text-align: center;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
 
-        .post .header {
-            display: flex;
-            align-items: center;
-        }
+    .post, .comments, .add-comment {
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 20px;
+        margin: 20px auto;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        max-width: 800px;
+    }
 
-        .post .content {
-            margin-top: 20px;
-            display: flex;
-        }
+    .post .header, .comment .header, .reply .header {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
 
-        .post .content img {
-            width: 300px;
-        }
-        
-        .comment .header {
-            display: flex;
-            align-items: center;
-        }
+    .post .header img, .comment .header img, .reply .header img {
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
 
-        .comment .content {
-            margin-top: 10px;
-            display: flex;
-        }
+    .post .content img {
+        width: 100%;
+        max-width: 760px;
+        border-radius: 12px;
+        margin: 16px 0;
+    }
+
+    .comment {
+        padding: 16px;
+        margin-bottom: 16px;
+        border-left: 6px solid #4a6bdf;
+    }
+
+    .comment .content, .reply .content {
+        margin-top: 8px;
+        padding-left: 60px;
+        font-size: 1em;
+    }
+
+    .reply-list {
+        list-style: none;
+        padding-left: 32px;
+        margin-top: 12px;
+        border-left: 2px solid #d1d9f5;
+    }
+
+    .reply {
+        background: #f0f5ff;
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+    }
+
+    .reply::before {
+        content: "↪";
+        font-size: 18px;
+        color: #4a6bdf;
+        margin-right: 8px;
+    }
+
+    .reply-button {
+        color: #4a6bdf;
+        font-size: 0.9em;
+        margin-top: 8px;
+        padding: 6px 12px;
+        background-color: #eef2ff;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+
+    .reply-button:hover {
+        background-color: #d1d9f5;
+    }
+
+    .add-comment textarea {
+        width: calc(100% - 24px);
+        padding: 12px;
+        border: 1px solid #d1d9f5;
+        border-radius: 6px;
+        resize: vertical;
+        font-size: 1em;
+    }
+
+    .add-comment input[type="submit"] {
+        background: #4a6bdf;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        font-size: 1em;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+
+    .add-comment input[type="submit"]:hover {
+        background: #365bbf;
+    }
     </style>
+
 </head>
 <body>
 <header>
-    <h1>Thread Title</h1>
+    <h1>{{.Title}}</h1>
 </header>
 <main>
     <!-- Main Post -->
     <div class="post">
         <div class="header">
-            <img src="https://rickandmortyapi.com/api/character/avatar/1.jpeg" alt="no pic" width="50px" height="50px">
-            <b>{{.UserName}}</b>
-            {{.DataTime}}
-            {{.PostID}}
-        </div>
-        <div class="content">
-            <div class="text">
-                <h3>{{.Title}}</h3>
-                {{.Content}}
+            <img src="{{.UserAvatar}}" alt="Avatar" width="50" height="50">
+            <div>
+                <b>{{.Author}}</b><br>
+                <small>{{.CreatedAt}}</small><br>
+                <small>ID: {{.ID}}</small>
             </div>
         </div>
-        <!-- Reply link to the post itself -->
-        <a href="#add-comment" onclick="document.getElementById('reply-to').value='{{.PostID}}'">Reply</a>
+        <div class="content">
+            <img src="{{.ImageURL}}" alt="Post Image">
+            <div class="text">
+                <h3>{{.Title}}</h3>
+                <p>{{.Content}}</p>
+            </div>
+        </div>
     </div>
 
     <!-- Comments Section -->
@@ -73,42 +159,73 @@
         <h2>Comments</h2>
         <ul class="comment-list">
             {{range .Comments}}
-            <li class="comment">
+            <li class="comment" data-comment-id="{{.ID}}">
                 <div class="header">
-                    <img src="{{.AvaterLink}}" alt="no pic" width="50px" height="50px">
-                    <b>{{.UserName}}</b>
-                    {{.DataTime}}
-                    {{.CommentID}}
-                </div>
-                <div class="content">
-                    <div class="text">
-                        {{.Content}}
+                    <img src="{{.AvatarLink}}" alt="Avatar" width="40" height="40">
+                    <div>
+                        <b>{{.Author}}</b><br>
+                        <small>{{.CreatedAt}}</small><br>
+                        <small>ID: {{.ID}}</small>
                     </div>
                 </div>
-                <!-- Reply link to this comment -->
-                <a href="#add-comment" onclick="document.getElementById('reply-to').value='{{.CommentID}}'">Reply</a>
+                <div class="content">
+                    <p>{{.Content}}</p>
+                    <button class="reply-button" data-comment-id="{{.ID}}">Reply</button>
+                </div>
+
+                <!-- Reply List (Nested) -->
+                {{if .Replies}}
+                <ul class="reply-list">
+                    {{range .Replies}}
+                    <li class="reply">
+                        <div class="header">
+                            <b>{{.Author}}</b><br>
+                            <small>{{.CreatedAt}}</small><br>
+                            <small>ID: {{.ID}}</small>
+                        </div>
+                        <div class="content">
+                            <p>{{.Content}}</p>
+                        </div>
+                    </li>
+                    {{end}}
+                </ul>
+                {{end}}
             </li>
             {{end}}
         </ul>
     </div>
 
-    <!-- Add a Comment Section -->
-    <div class="add-comment" id="add-comment">
+    <!-- Add a Comment or Reply Section -->
+    <div class="add-comment">
         <h3>Add a Comment</h3>
-        <form action="/submit-comment" method="POST">
-            <!-- hidden input for reply target -->
-            <input type="hidden" id="reply-to" name="reply_to" value="">
-            <textarea name="comment" placeholder="Write your comment here..."></textarea>
-            <tr>
-                <td>File</td>
-                <td>
-                    <input name="file" type="file">
-                </td>
-            </tr>
-            <br>
+        <form action="/post/submit-comment?id={{.ID}}" method="POST">
+            <input type="hidden" name="parent_comment_id" value="">
+            <textarea name="content" placeholder="Write your comment here..." rows="4" cols="50" required></textarea><br><br>
             <input type="submit" value="Submit">
         </form>
     </div>
 </main>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+    document.querySelectorAll(".reply-button").forEach(button => {
+        button.addEventListener("click", function() {
+            const commentID = this.getAttribute("data-comment-id");
+            console.log("Replying to comment ID:", commentID); // Для проверки
+            // Найти поле для parent_comment_id
+            const parentInput = document.querySelector("input[name='parent_comment_id']");
+            if (parentInput) {
+                parentInput.value = commentID; // Устанавливаем parent_comment_id
+                console.log("Updated parent_comment_id to:", commentID);
+            } else {
+                console.error("Parent comment input field not found!");
+            }
+            // Устанавливаем фокус на текстовое поле для ввода комментария
+            document.querySelector("textarea[name='content']").focus();
+        });
+    });
+});
+
+</script>
 </body>
 </html>

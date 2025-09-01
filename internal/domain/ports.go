@@ -34,9 +34,16 @@ type SessionRepository interface {
 
 // ImageStorage определяет контракт для работы с файловым хранилищем (S3, MinIO).
 type ImageStorage interface {
-	// Upload загружает файл (представленный как срез байт) в указанный бакет
-	// и возвращает публичный URL для доступа к нему.
+	// Upload uploads a file to the specified bucket and returns public URL
 	Upload(ctx context.Context, bucketName string, fileName string, fileData []byte) (string, error)
+	// Delete removes a file from storage
+	Delete(ctx context.Context, bucketName string, fileName string) error
+	// Health checks storage availability
+	Health(ctx context.Context) error
+	// GetPostImagesBucket returns the bucket name for post images
+	GetPostImagesBucket() string
+	// GetCommentImagesBucket returns the bucket name for comment images
+	GetCommentImagesBucket() string
 }
 
 // AvatarProvider определяет контракт для получения аватарок из внешнего источника.
