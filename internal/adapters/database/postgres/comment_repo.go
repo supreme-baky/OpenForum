@@ -9,10 +9,10 @@ import (
 )
 
 type commentRepo struct {
-	db *sql.DB
+	db *DB
 }
 
-func NewCommentRepo(db *sql.DB) domain.CommentRepository {
+func NewCommentRepo(db *DB) domain.CommentRepository {
 	return &commentRepo{db: db}
 }
 

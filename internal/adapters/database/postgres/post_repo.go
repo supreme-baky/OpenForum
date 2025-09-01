@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"1337b04rd/internal/domain"
@@ -12,16 +11,12 @@ import (
 
 // PostRepository реализует интерфейс domain.PostRepository
 type PostRepository struct {
-	db     *DB
-	logger *slog.Logger
+	db *DB
 }
 
 // NewPostRepository создает новый экземпляр PostRepository
-func NewPostRepository(db *DB, logger *slog.Logger) *PostRepository {
-	return &PostRepository{
-		db:     db,
-		logger: logger,
-	}
+func NewPostRepository(db *DB) *PostRepository {
+	return &PostRepository{db: db}
 }
 
 // Save сохраняет пост в базу данных
@@ -48,17 +43,8 @@ func (r *PostRepository) Save(ctx context.Context, post *domain.Post) error {
 		post.CreatedAt, post.UpdatedAt, post.LastActivity, post.IsArchived,
 	).Scan(&post.ID)
 	if err != nil {
-		r.logger.Error("failed to save post",
-			slog.String("error", err.Error()),
-			slog.String("title", post.Title),
-		)
 		return fmt.Errorf("failed to save post: %w", err)
 	}
-
-	r.logger.Info("post saved successfully",
-		slog.Int64("post_id", post.ID),
-		slog.String("title", post.Title),
-	)
 
 	return nil
 }
@@ -80,10 +66,6 @@ func (r *PostRepository) FindByID(ctx context.Context, id int64) (*domain.Post, 
 		if err == sql.ErrNoRows {
 			return nil, fmt.Errorf("post with id %d not found", id)
 		}
-		r.logger.Error("failed to find post by id",
-			slog.String("error", err.Error()),
-			slog.Int64("post_id", id),
-		)
 		return nil, fmt.Errorf("failed to find post: %w", err)
 	}
 
@@ -145,10 +127,6 @@ func (r *PostRepository) DeleteByID(ctx context.Context, id int64) error {
 
 	result, err := r.db.ExecContext(ctx, query, time.Now(), id)
 	if err != nil {
-		r.logger.Error("failed to archive post",
-			slog.String("error", err.Error()),
-			slog.Int64("post_id", id),
-		)
 		return fmt.Errorf("failed to archive post: %w", err)
 	}
 
@@ -161,7 +139,6 @@ func (r *PostRepository) DeleteByID(ctx context.Context, id int64) error {
 		return fmt.Errorf("post with id %d not found", id)
 	}
 
-	r.logger.Info("post archived successfully", slog.Int64("post_id", id))
 	return nil
 }
 
@@ -169,10 +146,6 @@ func (r *PostRepository) DeleteByID(ctx context.Context, id int64) error {
 func (r *PostRepository) findPosts(ctx context.Context, query string, args ...interface{}) ([]*domain.Post, error) {
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
-		r.logger.Error("failed to execute posts query",
-			slog.String("error", err.Error()),
-			slog.String("query", query),
-		)
 		return nil, fmt.Errorf("failed to execute query: %w", err)
 	}
 	defer rows.Close()
@@ -185,14 +158,12 @@ func (r *PostRepository) findPosts(ctx context.Context, query string, args ...in
 			&post.ImageURL, &post.CreatedAt, &post.UpdatedAt, &post.LastActivity, &post.IsArchived,
 		)
 		if err != nil {
-			r.logger.Error("failed to scan post row", slog.String("error", err.Error()))
 			return nil, fmt.Errorf("failed to scan post: %w", err)
 		}
 		posts = append(posts, post)
 	}
 
 	if err = rows.Err(); err != nil {
-		r.logger.Error("error iterating over rows", slog.String("error", err.Error()))
 		return nil, fmt.Errorf("error iterating over rows: %w", err)
 	}
 

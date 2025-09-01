@@ -2,15 +2,20 @@ package handlers
 
 import (
 	"html/template"
+	"log/slog"
 	"net/http"
 )
 
 type ErrorHandler struct {
-	tmpl *template.Template
+	tmpl   *template.Template
+	logger *slog.Logger
 }
 
-func NewErrorHandler(tmpl *template.Template) *ErrorHandler {
-	return &ErrorHandler{tmpl: tmpl}
+func NewErrorHandler(tmpl *template.Template, logger *slog.Logger) *ErrorHandler {
+	return &ErrorHandler{
+		tmpl:   tmpl,
+		logger: logger,
+	}
 }
 
 func (h *ErrorHandler) ErrorPage(w http.ResponseWriter, r *http.Request) {

@@ -11,6 +11,7 @@ import (
 	"1337b04rd/config"
 	database "1337b04rd/internal/adapters/database/postgres"
 	"1337b04rd/internal/adapters/handlers"
+	"1337b04rd/internal/domain/service"
 )
 
 func main() {
@@ -57,10 +58,15 @@ Options:
 		os.Exit(1)
 	}
 
+	postRepo := database.NewPostRepository(db)
+	commentRepo := database.NewCommentRepo(db)
+
+	postService := service.NewPostService(postRepo, commentRepo)
+
 	// Construct sub-handlers
 	errorHandler := handlers.NewErrorHandler(tmpl, logger)
-	postHandler := handlers.NewPostHandler(db, tmpl, logger, errorHandler)
-	commentHandler := handlers.NewCommentHandler(db, tmpl, logger, errorHandler)
+	postHandler := handlers.NewPostHandler(postService, tmpl, logger)
+	commentHandler := handlers.NewCommentHandler(postService, tmpl, logger)
 
 	// Aggregate handler
 	handler := handlers.NewHandler(postHandler, commentHandler, errorHandler)
