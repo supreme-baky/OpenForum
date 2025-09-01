@@ -14,7 +14,7 @@ func main() {
 	jsonHandler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})
 	slog.SetDefault(slog.New(jsonHandler))
 
-	port := flag.String("port", ":4000", "HTTP network address")
+	port := flag.String("port", ":8080", "HTTP network address")
 	help := flag.Bool("help", false, "Print usage information")
 	flag.Parse()
 
@@ -24,7 +24,7 @@ func main() {
 		Usage:
 		  1337b04rd [--port <N>]  
 		  1337b04rd --help
-		
+	
 		Options:
 		  --help       Show this screen.
 		  --port N     Port number.`)
