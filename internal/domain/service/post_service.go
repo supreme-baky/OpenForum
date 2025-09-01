@@ -93,3 +93,15 @@ func (s *PostService) CreateComment(ctx context.Context, comment *domain.Comment
 func (s *PostService) GetCommentsByPost(ctx context.Context, postID int64) ([]*domain.Comment, error) {
 	return s.commentRepo.FindByPostID(ctx, postID)
 }
+
+func (s *PostService) GetAllActivePosts(ctx context.Context) ([]*domain.Post, error) {
+	return s.postRepo.FindAllActive(ctx)
+}
+
+func (s *PostService) GetAllArchivedPosts(ctx context.Context) ([]*domain.Post, error) {
+	return s.postRepo.FindAllArchived(ctx)
+}
+
+func (s *PostService) GetPostByID(ctx context.Context, id int64) (*domain.Post, error) {
+	return s.postRepo.FindByID(ctx, id)
+}
