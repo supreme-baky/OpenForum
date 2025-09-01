@@ -82,3 +82,14 @@ func (s *PostService) CleanupExpiredPosts(ctx context.Context) error {
 	}
 	return nil
 }
+
+// Create comment (on post or reply to another comment)
+func (s *PostService) CreateComment(ctx context.Context, comment *domain.Comment) error {
+	comment.CreatedAt = time.Now()
+	return s.commentRepo.Save(ctx, comment)
+}
+
+// Get comments for post
+func (s *PostService) GetCommentsByPost(ctx context.Context, postID int64) ([]*domain.Comment, error) {
+	return s.commentRepo.FindByPostID(ctx, postID)
+}
