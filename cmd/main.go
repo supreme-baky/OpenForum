@@ -1,6 +1,9 @@
 package main
 
 import (
+	"1337b04rd/config"
+	"1337b04rd/internal/adapters/handlers"
+	"1337b04rd/internal/domain/service"
 	"flag"
 	"fmt"
 	"html/template"
@@ -8,10 +11,7 @@ import (
 	"net/http"
 	"os"
 
-	"1337b04rd/config"
 	database "1337b04rd/internal/adapters/database/postgres"
-	"1337b04rd/internal/adapters/handlers"
-	"1337b04rd/internal/domain/service"
 )
 
 func main() {

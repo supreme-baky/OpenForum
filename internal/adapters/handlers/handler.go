@@ -24,14 +24,13 @@ func NewHandler(
 	}
 }
 
-// RegisterRoutes регистрирует все HTTP маршруты
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	// ==== Posts ====
 	// Show all posts (catalog.html)
 	mux.HandleFunc("/posts", h.postHandler.Posts)
 
-	// Show one post by ID (post.html, includes comments)
-	mux.HandleFunc("/posts/", h.postHandler.PostByID)
+	// Show one post by ID (ex: /post?id=123)
+	mux.HandleFunc("/post", h.postHandler.PostByID)
 
 	// Create a new post (GET form + POST)
 	mux.HandleFunc("/posts/create", h.postHandler.CreatePost)
@@ -39,21 +38,18 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	// Show archive of posts
 	mux.HandleFunc("/posts/archive", h.postHandler.Archive)
 
-	// Show single archived post
-	mux.HandleFunc("/posts/archive/", h.postHandler.ArchiveByID)
+	// Show single archived post (ex: /posts/archive/post?id=45)
+	mux.HandleFunc("/posts/archive/post", h.postHandler.ArchiveByID)
 
 	// ==== Comments ====
-	// Create new comment under specific post
-	// Example: POST /posts/123/comments
-	mux.HandleFunc("/posts/", h.commentHandler.CreateComment)
+	// Create new comment under specific post (ex: POST /comments/create?post_id=123)
+	mux.HandleFunc("/comments/create", h.commentHandler.CreateComment)
 
-	// Get all comments under specific post
-	// Example: GET /posts/123/comments
-	mux.HandleFunc("/posts/", h.commentHandler.GetCommentsByPost)
+	// Get all comments under specific post (ex: GET /comments?post_id=123)
+	mux.HandleFunc("/comments", h.commentHandler.GetCommentsByPost)
 
-	// Reply to existing comment
-	// Example: POST /comments/456/reply
-	mux.HandleFunc("/comments/", h.commentHandler.ReplyToComment)
+	// Reply to existing comment (ex: POST /comments/reply?comment_id=456)
+	mux.HandleFunc("/comments/reply", h.commentHandler.ReplyToComment)
 
 	// ==== Error page ====
 	mux.HandleFunc("/error", h.errorHandler.ErrorPage)

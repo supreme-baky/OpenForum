@@ -3,12 +3,12 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Создание таблицы постов
 CREATE TABLE IF NOT EXISTS posts (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id BIGSERIAL PRIMARY KEY,
     title VARCHAR(255) NOT NULL,
     text TEXT NOT NULL,
     user_name VARCHAR(100) NOT NULL,
     user_avatar TEXT NOT NULL,
-    image_url TEXT,
+    COALESCE(image_url, '') as image_url,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     last_activity TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
@@ -17,10 +17,10 @@ CREATE TABLE IF NOT EXISTS posts (
 
 -- Создание таблицы комментариев
 CREATE TABLE IF NOT EXISTS comments (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id BIGSERIAL PRIMARY KEY,
     text TEXT NOT NULL,
-    post_id UUID NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
-    parent_comment_id UUID REFERENCES comments(id) ON DELETE CASCADE,
+    post_id BIGSERIAL NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    parent_comment_id BIGSERIAL REFERENCES comments(id) ON DELETE CASCADE,
     user_name VARCHAR(100) NOT NULL,
     user_avatar TEXT NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS comments (
 
 -- Создание таблицы сессий
 CREATE TABLE IF NOT EXISTS sessions (
-    token UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id BIGSERIAL PRIMARY KEY,
     user_name VARCHAR(100) NOT NULL,
     user_avatar TEXT NOT NULL,
     custom_name VARCHAR(100),
@@ -62,3 +62,34 @@ CREATE TRIGGER trigger_update_post_last_activity
     AFTER INSERT ON comments
     FOR EACH ROW
     EXECUTE FUNCTION update_post_last_activity();
+
+INSERT INTO posts (title, text, user_name, user_avatar, image_url, is_archived)
+VALUES
+('First Post', 'This is the first post in our blog.', 'Alice', 'https://example.com/avatars/alice.png', 'https://example.com/images/post1.jpg', FALSE),
+('Second Post', 'Another post, a bit longer text here...', 'Bob', 'https://example.com/avatars/bob.png', NULL, FALSE),
+('Archived Post', 'This post is archived and should not show in active feed.', 'Charlie', 'https://example.com/avatars/charlie.png', 'https://example.com/images/post2.jpg', TRUE);
+
+-- Comments on First Post
+INSERT INTO comments (text, post_id, user_name, user_avatar)
+VALUES
+('Great post! Thanks for sharing.', (SELECT id FROM posts WHERE title = 'First Post'), 'Dave', 'https://example.com/avatars/dave.png'),
+('I totally agree with you.', (SELECT id FROM posts WHERE title = 'First Post'), 'Eve', 'https://example.com/avatars/eve.png');
+
+-- Reply to a comment
+INSERT INTO comments (text, post_id, parent_comment_id, user_name, user_avatar)
+VALUES
+('Glad you liked it!', 
+ (SELECT id FROM posts WHERE title = 'First Post'), 
+ (SELECT id FROM comments WHERE text = 'Great post! Thanks for sharing.' LIMIT 1),
+ 'Alice', 'https://example.com/avatars/alice.png');
+
+-- Comment on Second Post
+INSERT INTO comments (text, post_id, user_name, user_avatar)
+VALUES
+('Looking forward to more posts.', (SELECT id FROM posts WHERE title = 'Second Post'), 'Frank', 'https://example.com/avatars/frank.png');
+
+INSERT INTO sessions (user_name, user_avatar, custom_name, expires_at)
+VALUES
+('Alice', 'https://example.com/avatars/alice.png', 'alice_session', NOW() + INTERVAL '1 day'),
+('Bob', 'https://example.com/avatars/bob.png', NULL, NOW() + INTERVAL '2 days'),
+('Charlie', 'https://example.com/avatars/charlie.png', 'charlie_session', NOW() + INTERVAL '3 hours');

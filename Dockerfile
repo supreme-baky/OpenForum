@@ -29,7 +29,7 @@ WORKDIR /app
 
 # Копируем скомпилированное приложение из builder образа
 COPY --from=builder /app/1337b04rd .
-COPY ./internal/adapters/database/migrations ./internal/adapters/database/migrations
+COPY ./init.sql ./init.sql
 # Копируем веб-шаблоны
 COPY templates /app/templates
 
