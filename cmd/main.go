@@ -1,15 +1,16 @@
 package main
 
 import (
-	"1337b04rd/config"
-	"1337b04rd/internal/adapters/handlers"
-	"1337b04rd/internal/domain/service"
 	"flag"
 	"fmt"
 	"html/template"
 	"log/slog"
 	"net/http"
 	"os"
+
+	"1337b04rd/config"
+	"1337b04rd/internal/adapters/handlers"
+	"1337b04rd/internal/domain/service"
 
 	database "1337b04rd/internal/adapters/database/postgres"
 )

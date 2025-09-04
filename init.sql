@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS posts (
     text TEXT NOT NULL,
     user_name VARCHAR(100) NOT NULL,
     user_avatar TEXT NOT NULL,
-    COALESCE(image_url, '') as image_url,
+    image_url TEXT DEFAULT '',
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     last_activity TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
@@ -19,8 +19,8 @@ CREATE TABLE IF NOT EXISTS posts (
 CREATE TABLE IF NOT EXISTS comments (
     id BIGSERIAL PRIMARY KEY,
     text TEXT NOT NULL,
-    post_id BIGSERIAL NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
-    parent_comment_id BIGSERIAL REFERENCES comments(id) ON DELETE CASCADE,
+    post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    parent_comment_id BIGINT REFERENCES comments(id) ON DELETE CASCADE,
     user_name VARCHAR(100) NOT NULL,
     user_avatar TEXT NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS comments (
 -- Создание таблицы сессий
 CREATE TABLE IF NOT EXISTS sessions (
     id BIGSERIAL PRIMARY KEY,
+    token VARCHAR(255) UNIQUE NOT NULL,
     user_name VARCHAR(100) NOT NULL,
     user_avatar TEXT NOT NULL,
     custom_name VARCHAR(100),
@@ -45,6 +46,7 @@ CREATE INDEX IF NOT EXISTS idx_comments_post_id ON comments(post_id);
 CREATE INDEX IF NOT EXISTS idx_comments_created_at ON comments(created_at);
 CREATE INDEX IF NOT EXISTS idx_comments_parent_comment_id ON comments(parent_comment_id);
 
+CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
 
 -- Триггер для автоматического обновления last_activity при добавлении комментария
@@ -58,6 +60,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- Drop trigger if it exists and recreate it
+DROP TRIGGER IF EXISTS trigger_update_post_last_activity ON comments;
 CREATE TRIGGER trigger_update_post_last_activity
     AFTER INSERT ON comments
     FOR EACH ROW
@@ -66,7 +70,7 @@ CREATE TRIGGER trigger_update_post_last_activity
 INSERT INTO posts (title, text, user_name, user_avatar, image_url, is_archived)
 VALUES
 ('First Post', 'This is the first post in our blog.', 'Alice', 'https://example.com/avatars/alice.png', 'https://example.com/images/post1.jpg', FALSE),
-('Second Post', 'Another post, a bit longer text here...', 'Bob', 'https://example.com/avatars/bob.png', NULL, FALSE),
+('Second Post', 'Another post, a bit longer text here...', 'Bob', 'https://example.com/avatars/bob.png', '', FALSE),
 ('Archived Post', 'This post is archived and should not show in active feed.', 'Charlie', 'https://example.com/avatars/charlie.png', 'https://example.com/images/post2.jpg', TRUE);
 
 -- Comments on First Post
@@ -88,8 +92,9 @@ INSERT INTO comments (text, post_id, user_name, user_avatar)
 VALUES
 ('Looking forward to more posts.', (SELECT id FROM posts WHERE title = 'Second Post'), 'Frank', 'https://example.com/avatars/frank.png');
 
-INSERT INTO sessions (user_name, user_avatar, custom_name, expires_at)
+-- Sample sessions with tokens
+INSERT INTO sessions (token, user_name, user_avatar, custom_name, expires_at)
 VALUES
-('Alice', 'https://example.com/avatars/alice.png', 'alice_session', NOW() + INTERVAL '1 day'),
-('Bob', 'https://example.com/avatars/bob.png', NULL, NOW() + INTERVAL '2 days'),
-('Charlie', 'https://example.com/avatars/charlie.png', 'charlie_session', NOW() + INTERVAL '3 hours');
+('token_alice_123', 'Alice', 'https://example.com/avatars/alice.png', 'alice_session', NOW() + INTERVAL '1 week'),
+('token_bob_456', 'Bob', 'https://example.com/avatars/bob.png', NULL, NOW() + INTERVAL '1 week'),
+('token_charlie_789', 'Charlie', 'https://example.com/avatars/charlie.png', 'charlie_session', NOW() + INTERVAL '1 week');

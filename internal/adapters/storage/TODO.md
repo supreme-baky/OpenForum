@@ -1,1 +1,0 @@
- └── storage.go       # Реализация интерфейса domain.ImageStorage.
