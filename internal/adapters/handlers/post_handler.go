@@ -83,7 +83,7 @@ func (h *PostHandler) PostByID(w http.ResponseWriter, r *http.Request) {
 func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		if err := h.templates.ExecuteTemplate(w, "create_post.html", nil); err != nil {
+		if err := h.templates.ExecuteTemplate(w, "create-post.html", nil); err != nil {
 			h.logger.Error("template error", slog.Any("err", err))
 			http.Error(w, "template error", http.StatusInternalServerError)
 		}
@@ -171,7 +171,7 @@ func (h *PostHandler) ArchiveByID(w http.ResponseWriter, r *http.Request) {
 
 	h.logger.Info("archive post loaded", slog.Int64("id", id), slog.String("title", post.Title))
 
-	if err := h.templates.ExecuteTemplate(w, "archive_post.html", post); err != nil {
+	if err := h.templates.ExecuteTemplate(w, "archive-post.html", post); err != nil {
 		h.logger.Error("template error", slog.Any("err", err))
 		http.Error(w, "template error", http.StatusInternalServerError)
 	}

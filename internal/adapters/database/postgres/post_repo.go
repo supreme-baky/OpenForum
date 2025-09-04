@@ -58,6 +58,8 @@ func (r *PostRepository) FindByID(ctx context.Context, id int64) (*domain.Post, 
 		WHERE id = $1`
 
 	post := &domain.Post{}
+	var imageURL sql.NullString
+
 	err := r.db.QueryRowContext(ctx, query, id).Scan(
 		&post.ID, &post.Title, &post.Text, &post.UserName, &post.UserAvatar,
 		&post.ImageURL, &post.CreatedAt, &post.UpdatedAt, &post.LastActivity, &post.IsArchived,
@@ -67,6 +69,13 @@ func (r *PostRepository) FindByID(ctx context.Context, id int64) (*domain.Post, 
 			return nil, fmt.Errorf("post with id %d not found", id)
 		}
 		return nil, fmt.Errorf("failed to find post: %w", err)
+	}
+
+	// Convert NullString to regular string
+	if imageURL.Valid {
+		post.ImageURL = imageURL.String
+	} else {
+		post.ImageURL = ""
 	}
 
 	return post, nil
@@ -153,6 +162,8 @@ func (r *PostRepository) findPosts(ctx context.Context, query string, args ...in
 	var posts []*domain.Post
 	for rows.Next() {
 		post := &domain.Post{}
+		var imageURL sql.NullString
+
 		err := rows.Scan(
 			&post.ID, &post.Title, &post.Text, &post.UserName, &post.UserAvatar,
 			&post.ImageURL, &post.CreatedAt, &post.UpdatedAt, &post.LastActivity, &post.IsArchived,
@@ -160,6 +171,14 @@ func (r *PostRepository) findPosts(ctx context.Context, query string, args ...in
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan post: %w", err)
 		}
+
+		// Convert NullString to regular string
+		if imageURL.Valid {
+			post.ImageURL = imageURL.String
+		} else {
+			post.ImageURL = ""
+		}
+
 		posts = append(posts, post)
 	}
 
