@@ -19,8 +19,23 @@ func NewErrorHandler(tmpl *template.Template, logger *slog.Logger) *ErrorHandler
 }
 
 func (h *ErrorHandler) ErrorPage(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusInternalServerError)
-	h.tmpl.ExecuteTemplate(w, "error.html", map[string]any{
-		"Message": "Something went wrong",
-	})
+	h.logger.Info("error page requested")
+
+	errorCode := r.URL.Query().Get("code")
+	if errorCode == "" {
+		errorCode = "404"
+	}
+
+	data := struct {
+		ErrorCode string
+		Message   string
+	}{
+		ErrorCode: errorCode,
+		Message:   "Something went wrong. Please try again.",
+	}
+
+	if err := h.tmpl.ExecuteTemplate(w, "error.html", data); err != nil {
+		h.logger.Error("error template failed", slog.Any("err", err))
+		http.Error(w, "Error template failed", http.StatusInternalServerError)
+	}
 }

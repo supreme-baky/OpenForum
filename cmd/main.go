@@ -10,6 +10,7 @@ import (
 
 	"1337b04rd/config"
 	"1337b04rd/internal/adapters/handlers"
+	storage "1337b04rd/internal/adapters/storage"
 	"1337b04rd/internal/domain/service"
 
 	database "1337b04rd/internal/adapters/database/postgres"
@@ -62,7 +63,14 @@ Options:
 	postRepo := database.NewPostRepository(db)
 	commentRepo := database.NewCommentRepo(db)
 
-	postService := service.NewPostService(postRepo, commentRepo)
+	// S3/MinIO connection
+	s3Storage, err := storage.NewS3Storage(&cfg.S3, logger)
+	if err != nil {
+		logger.Error("S3 storage connection failed", "err", err)
+		os.Exit(1)
+	}
+
+	postService := service.NewPostService(postRepo, commentRepo, s3Storage)
 
 	// Construct sub-handlers
 	errorHandler := handlers.NewErrorHandler(tmpl, logger)

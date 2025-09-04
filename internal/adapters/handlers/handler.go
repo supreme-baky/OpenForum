@@ -25,28 +25,35 @@ func NewHandler(
 }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
-	// ==== Posts ====
+	// ==== Root redirect ====
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			http.Redirect(w, r, "/catalog", http.StatusSeeOther)
+			return
+		}
+		http.NotFound(w, r)
+	})
+
+	// ==== Main Pages ====
 	// Show all posts (catalog.html)
-	mux.HandleFunc("/posts", h.postHandler.Posts)
+	mux.HandleFunc("/catalog", h.postHandler.Catalog)
 
-	// Show one post by ID (ex: /post?id=123)
-	mux.HandleFunc("/post", h.postHandler.PostByID)
+	// Show archive of posts - matches template link
+	mux.HandleFunc("/archive", h.postHandler.Archive)
 
-	// Create a new post (GET form + POST)
-	mux.HandleFunc("/posts/create", h.postHandler.CreatePost)
+	// Create post form and submission - matches template link
+	mux.HandleFunc("/create-post", h.postHandler.CreatePost)
 
-	// Show archive of posts
-	mux.HandleFunc("/posts/archive", h.postHandler.Archive)
+	// ==== Posts ====
+	// Show one post by ID (pattern: /post/{id})
+	mux.HandleFunc("/post/", h.postHandler.PostByID)
 
-	// Show single archived post (ex: /posts/archive/post?id=45)
-	mux.HandleFunc("/posts/archive/post", h.postHandler.ArchiveByID)
+	// Show single archived post
+	mux.HandleFunc("/archive/post", h.postHandler.ArchiveByID)
 
 	// ==== Comments ====
 	// Create new comment under specific post (ex: POST /comments/create?post_id=123)
 	mux.HandleFunc("/comments/create", h.commentHandler.CreateComment)
-
-	// Get all comments under specific post (ex: GET /comments?post_id=123)
-	mux.HandleFunc("/comments", h.commentHandler.GetCommentsByPost)
 
 	// Reply to existing comment (ex: POST /comments/reply?comment_id=456)
 	mux.HandleFunc("/comments/reply", h.commentHandler.ReplyToComment)

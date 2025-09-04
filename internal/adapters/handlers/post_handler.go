@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"1337b04rd/internal/domain"
@@ -32,13 +31,17 @@ func NewPostHandler(postService *service.PostService, tmpl *template.Template, l
 // ==== Handlers ====
 
 // Posts – выводит все посты (catalog.html)
-func (h *PostHandler) Posts(w http.ResponseWriter, r *http.Request) {
+func (h *PostHandler) Catalog(w http.ResponseWriter, r *http.Request) {
+	h.logger.Info("catalog page requested")
+
 	posts, err := h.postService.GetAllActivePosts(r.Context())
 	if err != nil {
 		h.logger.Error("failed to load posts", slog.Any("err", err))
 		http.Error(w, "failed to load posts", http.StatusInternalServerError)
 		return
 	}
+
+	h.logger.Info("posts loaded for catalog", slog.Int("count", len(posts)))
 
 	if err := h.templates.ExecuteTemplate(w, "catalog.html", posts); err != nil {
 		h.logger.Error("template error", slog.Any("err", err))
@@ -48,13 +51,29 @@ func (h *PostHandler) Posts(w http.ResponseWriter, r *http.Request) {
 
 // PostByID – выводит один пост по ID (post.html, включая комменты)
 func (h *PostHandler) PostByID(w http.ResponseWriter, r *http.Request) {
-	idStr := strings.TrimPrefix(r.URL.Path, "/posts/")
+	// Extract ID from URL path /post/{id}
+	path := r.URL.Path
+	if len(path) < 7 { // "/post/" is 6 characters
+		h.logger.Warn("invalid post path", slog.String("path", path))
+		http.NotFound(w, r)
+		return
+	}
+
+	idStr := path[6:] // Remove "/post/" prefix
+	if idStr == "" {
+		h.logger.Warn("empty post id")
+		http.NotFound(w, r)
+		return
+	}
+
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
 		h.logger.Warn("invalid post id", slog.String("id", idStr))
 		http.NotFound(w, r)
 		return
 	}
+
+	h.logger.Info("loading post", slog.Int64("id", id))
 
 	post, comments, err := h.postService.GetPostWithComments(r.Context(), id)
 	if err != nil || post == nil {
@@ -65,15 +84,7 @@ func (h *PostHandler) PostByID(w http.ResponseWriter, r *http.Request) {
 
 	h.logger.Info("post loaded", slog.Int64("id", id), slog.Int("comments_count", len(comments)))
 
-	data := struct {
-		Post     *domain.Post
-		Comments []*domain.Comment
-	}{
-		Post:     post,
-		Comments: comments,
-	}
-
-	if err := h.templates.ExecuteTemplate(w, "post.html", data); err != nil {
+	if err := h.templates.ExecuteTemplate(w, "post.html", post); err != nil {
 		h.logger.Error("template error", slog.Any("err", err))
 		http.Error(w, "template error", http.StatusInternalServerError)
 	}
@@ -81,6 +92,8 @@ func (h *PostHandler) PostByID(w http.ResponseWriter, r *http.Request) {
 
 // CreatePost – форма + создание нового поста
 func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
+	h.logger.Info("create post requested", slog.String("method", r.Method))
+
 	switch r.Method {
 	case http.MethodGet:
 		if err := h.templates.ExecuteTemplate(w, "create-post.html", nil); err != nil {
@@ -88,7 +101,7 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "template error", http.StatusInternalServerError)
 		}
 	case http.MethodPost:
-		if err := r.ParseForm(); err != nil {
+		if err := r.ParseMultipartForm(10 << 20); err != nil { // 10 MB max
 			h.logger.Warn("invalid form submission", slog.Any("err", err))
 			http.Error(w, "invalid form", http.StatusBadRequest)
 			return
@@ -97,16 +110,62 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 		title := r.Form.Get("title")
 		content := r.Form.Get("content")
 		userName := r.Form.Get("user_name")
-		userAvatar := r.Form.Get("user_avatar")
-		image := r.Form.Get("image")
 
-		if title == "" || content == "" || userName == "" {
+		if title == "" || content == "" {
 			h.logger.Warn("missing fields in post creation",
 				slog.String("title", title),
-				slog.String("user_name", userName),
+				slog.String("content", content),
 			)
-			http.Error(w, "missing fields", http.StatusBadRequest)
+
+			data := map[string]interface{}{
+				"Error":    "Title and content are required fields",
+				"Title":    title,
+				"Content":  content,
+				"UserName": userName,
+			}
+			if err := h.templates.ExecuteTemplate(w, "create-post.html", data); err != nil {
+				h.logger.Error("template error", slog.Any("err", err))
+				http.Error(w, "template error", http.StatusInternalServerError)
+			}
 			return
+		}
+
+		// Default values if not provided
+		if userName == "" {
+			userName = "Anonymous"
+		}
+
+		// Get user session for avatar (from middleware)
+		session, ok := GetSessionFromContext(r.Context())
+		userAvatar := "/static/default-avatar.png"
+		if ok && session != nil {
+			userAvatar = session.UserAvatar
+			if session.CustomName != "" {
+				userName = session.CustomName
+			} else if userName == "" || userName == "Anonymous" {
+				userName = session.UserName
+			}
+		}
+
+		// Handle file upload - delegate to service layer
+		var imageURL string
+		file, header, err := r.FormFile("image")
+		if err == nil && file != nil {
+			defer file.Close()
+
+			// Read file data
+			fileData := make([]byte, header.Size)
+			if _, err := file.Read(fileData); err != nil {
+				h.logger.Warn("failed to read uploaded file", slog.Any("err", err))
+			} else {
+				// Let the service layer handle S3 upload
+				uploadedURL, uploadErr := h.postService.UploadImage(r.Context(), header.Filename, fileData)
+				if uploadErr != nil {
+					h.logger.Warn("failed to upload image", slog.Any("err", uploadErr))
+				} else {
+					imageURL = uploadedURL
+				}
+			}
 		}
 
 		post := &domain.Post{
@@ -114,7 +173,7 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 			Text:         content,
 			UserName:     userName,
 			UserAvatar:   userAvatar,
-			ImageURL:     image,
+			ImageURL:     imageURL,
 			CreatedAt:    time.Now(),
 			UpdatedAt:    time.Now(),
 			LastActivity: time.Now(),
@@ -128,7 +187,8 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 
 		h.logger.Info("post created", slog.Int64("id", post.ID), slog.String("title", post.Title))
 
-		http.Redirect(w, r, fmt.Sprintf("/posts/%d", post.ID), http.StatusSeeOther)
+		// Redirect to the new post
+		http.Redirect(w, r, fmt.Sprintf("/post/%d", post.ID), http.StatusSeeOther)
 	default:
 		h.logger.Warn("method not allowed", slog.String("method", r.Method))
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -137,6 +197,8 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 
 // Archive – показать список архивных постов
 func (h *PostHandler) Archive(w http.ResponseWriter, r *http.Request) {
+	h.logger.Info("archive page requested")
+
 	posts, err := h.postService.GetAllArchivedPosts(r.Context())
 	if err != nil {
 		h.logger.Error("failed to load archive", slog.Any("err", err))
@@ -154,13 +216,29 @@ func (h *PostHandler) Archive(w http.ResponseWriter, r *http.Request) {
 
 // ArchiveByID – показать конкретный архивный пост
 func (h *PostHandler) ArchiveByID(w http.ResponseWriter, r *http.Request) {
-	idStr := strings.TrimPrefix(r.URL.Path, "/posts/archive/")
+	// Extract ID from URL path /archive/post/{id}
+	path := r.URL.Path
+	if len(path) < 15 { // "/archive/post/" is 14 characters
+		h.logger.Warn("invalid archive post path", slog.String("path", path))
+		http.NotFound(w, r)
+		return
+	}
+
+	idStr := path[14:] // Remove "/archive/post/" prefix
+	if idStr == "" {
+		h.logger.Warn("empty archive post id")
+		http.NotFound(w, r)
+		return
+	}
+
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
 		h.logger.Warn("invalid archive post id", slog.String("id", idStr))
 		http.NotFound(w, r)
 		return
 	}
+
+	h.logger.Info("loading archive post", slog.Int64("id", id))
 
 	post, err := h.postService.GetPostByID(r.Context(), id)
 	if err != nil || post == nil {

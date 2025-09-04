@@ -3,18 +3,28 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"1337b04rd/internal/domain"
 )
 
 type PostService struct {
-	postRepo    domain.PostRepository
-	commentRepo domain.CommentRepository
+	postRepo     domain.PostRepository
+	commentRepo  domain.CommentRepository
+	imageStorage domain.ImageStorage
 }
 
-func NewPostService(postRepo domain.PostRepository, commentRepo domain.CommentRepository) *PostService {
-	return &PostService{postRepo: postRepo, commentRepo: commentRepo}
+func NewPostService(
+	postRepo domain.PostRepository,
+	commentRepo domain.CommentRepository,
+	imageStorage domain.ImageStorage,
+) *PostService {
+	return &PostService{
+		postRepo:     postRepo,
+		commentRepo:  commentRepo,
+		imageStorage: imageStorage,
+	}
 }
 
 // Create new post
@@ -104,4 +114,12 @@ func (s *PostService) GetAllArchivedPosts(ctx context.Context) ([]*domain.Post, 
 
 func (s *PostService) GetPostByID(ctx context.Context, id int64) (*domain.Post, error) {
 	return s.postRepo.FindByID(ctx, id)
+}
+
+func (s *PostService) UploadImage(ctx context.Context, filename string, fileData []byte) (string, error) {
+	// Generate unique filename to avoid conflicts
+	uniqueFilename := fmt.Sprintf("%d_%s", time.Now().Unix(), filename)
+
+	// Use ImageStorage interface (will be injected as S3 adapter)
+	return s.imageStorage.Upload(ctx, s.imageStorage.GetPostImagesBucket(), uniqueFilename, fileData)
 }
