@@ -146,7 +146,10 @@ func (s *S3Storage) generatePublicURL(bucketName, fileName string) string {
 		scheme = "https"
 	}
 
-	return fmt.Sprintf("%s://%s/%s/%s", scheme, s.config.Endpoint, bucketName, url.QueryEscape(fileName))
+	// Replace "minio" with "localhost" for browser access
+	publicHost := strings.Replace(s.config.Endpoint, "minio", "localhost", 1)
+
+	return fmt.Sprintf("%s://%s/%s/%s", scheme, publicHost, bucketName, url.QueryEscape(fileName))
 }
 
 // getContentType determines Content-Type by file extension

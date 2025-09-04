@@ -31,7 +31,8 @@ WORKDIR /app
 COPY --from=builder /app/1337b04rd .
 COPY ./init.sql ./init.sql
 # Копируем веб-шаблоны
-COPY templates /app/templates
+COPY web/templates /app/templates
+COPY web/static /app/static
 
 # Открываем порт по умолчанию
 EXPOSE 8080

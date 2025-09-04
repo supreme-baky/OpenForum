@@ -60,4 +60,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 
 	// ==== Error page ====
 	mux.HandleFunc("/error", h.errorHandler.ErrorPage)
+
+	// ==== Static files ====
+	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("./web/static/"))))
 }

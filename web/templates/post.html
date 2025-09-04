@@ -140,7 +140,7 @@
         <div class="header">
             <img src="{{.UserAvatar}}" alt="Avatar" width="50" height="50">
             <div>
-                <b>{{.Author}}</b><br>
+                <b>{{.UserName}}</b><br>
                 <small>{{.CreatedAt}}</small><br>
                 <small>ID: {{.ID}}</small>
             </div>
@@ -149,7 +149,7 @@
             <img src="{{.ImageURL}}" alt="Post Image">
             <div class="text">
                 <h3>{{.Title}}</h3>
-                <p>{{.Content}}</p>
+                <p>{{.Text}}</p>
             </div>
         </div>
     </div>
@@ -161,15 +161,15 @@
             {{range .Comments}}
             <li class="comment" data-comment-id="{{.ID}}">
                 <div class="header">
-                    <img src="{{.AvatarLink}}" alt="Avatar" width="40" height="40">
+                    <img src="{{.UserAvatar}}" alt="Avatar" width="40" height="40">
                     <div>
-                        <b>{{.Author}}</b><br>
+                        <b>{{.UserName}}</b><br>
                         <small>{{.CreatedAt}}</small><br>
                         <small>ID: {{.ID}}</small>
                     </div>
                 </div>
                 <div class="content">
-                    <p>{{.Content}}</p>
+                    <p>{{.Text}}</p>
                     <button class="reply-button" data-comment-id="{{.ID}}">Reply</button>
                 </div>
 
@@ -179,12 +179,12 @@
                     {{range .Replies}}
                     <li class="reply">
                         <div class="header">
-                            <b>{{.Author}}</b><br>
+                            <b>{{.UserName}}</b><br>
                             <small>{{.CreatedAt}}</small><br>
                             <small>ID: {{.ID}}</small>
                         </div>
                         <div class="content">
-                            <p>{{.Content}}</p>
+                            <p>{{.Text}}</p>
                         </div>
                     </li>
                     {{end}}
@@ -198,12 +198,17 @@
     <!-- Add a Comment or Reply Section -->
     <div class="add-comment">
         <h3>Add a Comment</h3>
-        <form action="/post/submit-comment?id={{.ID}}" method="POST">
+        <form action="/comments/create" method="POST">
             <input type="hidden" name="parent_comment_id" value="">
+            <input type="hidden" name="post_id" value="{{.ID}}">
             <textarea name="content" placeholder="Write your comment here..." rows="4" cols="50" required></textarea><br><br>
             <input type="submit" value="Submit">
         </form>
     </div>
+    <div style="text-align:center; margin:20px;">
+  <a href="/catalog">Back to Catalog</a> | 
+  <a href="/archive">Archive</a>
+</div>
 </main>
 
 <script>

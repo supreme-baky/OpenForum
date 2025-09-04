@@ -84,7 +84,15 @@ func (h *PostHandler) PostByID(w http.ResponseWriter, r *http.Request) {
 
 	h.logger.Info("post loaded", slog.Int64("id", id), slog.Int("comments_count", len(comments)))
 
-	if err := h.templates.ExecuteTemplate(w, "post.html", post); err != nil {
+	data := struct {
+		*domain.Post
+		Comments []*domain.Comment
+	}{
+		Post:     post,
+		Comments: comments,
+	}
+
+	if err := h.templates.ExecuteTemplate(w, "post.html", data); err != nil {
 		h.logger.Error("template error", slog.Any("err", err))
 		http.Error(w, "template error", http.StatusInternalServerError)
 	}
