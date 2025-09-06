@@ -86,7 +86,7 @@ func (r *commentRepo) GetLastCommentTime(ctx context.Context, postID int64) (tim
 
 func (r *commentRepo) UpdateUserName(ctx context.Context, oldName, newName string) error {
 	query := `
-		UPDATE posts
+		UPDATE comments
 		SET user_name = $1
 		WHERE user_name = $2
 	`

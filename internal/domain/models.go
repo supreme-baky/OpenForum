@@ -16,13 +16,14 @@ type Post struct {
 }
 
 type Comment struct {
-	ID              int64     `json:"id"`
-	Text            string    `json:"text"`
-	PostID          int64     `json:"post_id"`
-	ParentCommentID *int64    `json:"parent_comment_id,omitempty"` // omit when nil
-	UserName        string    `json:"user_name"`
-	UserAvatar      string    `json:"user_avatar"`
-	CreatedAt       time.Time `json:"created_at"`
+	ID              int64      `json:"id"`
+	Text            string     `json:"text"`
+	PostID          int64      `json:"post_id"`
+	ParentCommentID *int64     `json:"parent_comment_id,omitempty"` // omit when nil
+	UserName        string     `json:"user_name"`
+	UserAvatar      string     `json:"user_avatar"`
+	CreatedAt       time.Time  `json:"created_at"`
+	Replies         []*Comment `json:"replies,omitempty"`
 }
 
 type Session struct {

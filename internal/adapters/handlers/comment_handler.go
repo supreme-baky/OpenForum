@@ -38,6 +38,17 @@ func (h *CommentHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	// Get session from context
+	session, hasSession := GetSessionFromContext(r.Context())
+	if !hasSession || session == nil {
+		h.logger.Error("no session found in context for comment creation")
+		http.Error(w, "session required", http.StatusUnauthorized)
+		return
+	}
+
+	h.logger.Info("session found for comment creation",
+		slog.String("user", session.UserName),
+		slog.String("token", session.Token[:8]+"..."))
 
 	if err := r.ParseForm(); err != nil {
 		h.logger.Warn("invalid form submission", slog.Any("err", err))
@@ -46,11 +57,16 @@ func (h *CommentHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get form fields
-	text := r.Form.Get("text")
-	userName := r.Form.Get("user_name")
-	userAvatar := r.Form.Get("user_avatar")
+	text := strings.TrimSpace(r.Form.Get("content"))
+	customName := strings.TrimSpace(r.Form.Get("user_name"))
 	postIDStr := r.Form.Get("post_id")
 	parentIDStr := r.Form.Get("parent_comment_id")
+
+	h.logger.Info("comment form data",
+		slog.String("content", text),
+		slog.String("custom_name", customName),
+		slog.String("post_id", postIDStr),
+		slog.String("parent_id", parentIDStr))
 
 	// Validate required fields
 	if text == "" {
@@ -66,10 +82,18 @@ func (h *CommentHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Default values if not provided
-	if userName == "" {
-		userName = "Anonymous"
+	// Determine final username
+	finalUserName := session.UserName
+	if customName != "" && customName != "Anonymous" {
+		finalUserName = customName
+		// Update session with custom name
+		session.CustomName = customName
+	} else if session.CustomName != "" {
+		finalUserName = session.CustomName
 	}
+
+	// Use session avatar
+	userAvatar := session.UserAvatar
 	if userAvatar == "" {
 		userAvatar = "/static/default-avatar.png"
 	}
@@ -87,7 +111,7 @@ func (h *CommentHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 		PostID:          postID,
 		ParentCommentID: parentID,
 		Text:            text,
-		UserName:        userName,
+		UserName:        finalUserName,
 		UserAvatar:      userAvatar,
 		CreatedAt:       time.Now(),
 	}
@@ -99,13 +123,14 @@ func (h *CommentHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.logger.Info("comment created",
+		slog.Int64("comment_id", comment.ID),
 		slog.Int64("post_id", postID),
-		slog.String("user_name", userName),
+		slog.String("user_name", finalUserName),
 		slog.String("text", text),
 	)
 
 	// Redirect back to the post
-	http.Redirect(w, r, fmt.Sprintf("/posts/%d/comments", postID), http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/post/%d", postID), http.StatusSeeOther)
 }
 
 // GetCommentsByPost – алиас для AllComments
@@ -136,8 +161,6 @@ func (h *CommentHandler) GetCommentsByPost(w http.ResponseWriter, r *http.Reques
 
 	// For JSON API response
 	w.Header().Set("Content-Type", "application/json")
-	// Here you would typically marshal the comments to JSON
-	// For now, just return success
 	w.WriteHeader(http.StatusOK)
 }
 
@@ -151,15 +174,22 @@ func (h *CommentHandler) ReplyToComment(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// Get session from context
+	session, hasSession := GetSessionFromContext(r.Context())
+	if !hasSession || session == nil {
+		h.logger.Error("no session found in context")
+		http.Error(w, "session required", http.StatusUnauthorized)
+		return
+	}
+
 	if err := r.ParseForm(); err != nil {
 		h.logger.Warn("invalid form submission", slog.Any("err", err))
 		http.Error(w, "invalid form", http.StatusBadRequest)
 		return
 	}
 
-	text := r.Form.Get("text")
-	userName := r.Form.Get("user_name")
-	userAvatar := r.Form.Get("user_avatar")
+	text := strings.TrimSpace(r.Form.Get("content"))
+	customName := strings.TrimSpace(r.Form.Get("user_name"))
 	postIDStr := r.Form.Get("post_id")
 	parentIDStr := r.Form.Get("parent_comment_id")
 
@@ -184,10 +214,17 @@ func (h *CommentHandler) ReplyToComment(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Default values if not provided
-	if userName == "" {
-		userName = "Anonymous"
+	// Determine final username
+	finalUserName := session.UserName
+	if customName != "" && customName != "Anonymous" {
+		finalUserName = customName
+		session.CustomName = customName
+	} else if session.CustomName != "" {
+		finalUserName = session.CustomName
 	}
+
+	// Use session avatar
+	userAvatar := session.UserAvatar
 	if userAvatar == "" {
 		userAvatar = "/static/default-avatar.png"
 	}
@@ -196,7 +233,7 @@ func (h *CommentHandler) ReplyToComment(w http.ResponseWriter, r *http.Request) 
 		PostID:          postID,
 		ParentCommentID: &parentID,
 		Text:            text,
-		UserName:        userName,
+		UserName:        finalUserName,
 		UserAvatar:      userAvatar,
 		CreatedAt:       time.Now(),
 	}
@@ -208,12 +245,13 @@ func (h *CommentHandler) ReplyToComment(w http.ResponseWriter, r *http.Request) 
 	}
 
 	h.logger.Info("reply created",
+		slog.Int64("comment_id", comment.ID),
 		slog.Int64("post_id", postID),
 		slog.Int64("parent_id", parentID),
-		slog.String("user_name", userName),
+		slog.String("user_name", finalUserName),
 	)
 	// Redirect back to the post
-	http.Redirect(w, r, fmt.Sprintf("/posts/%d/comments", postID), http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/post/%d", postID), http.StatusSeeOther)
 }
 
 // AllComments – показать все комментарии под постом

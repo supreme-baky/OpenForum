@@ -30,6 +30,7 @@ type SessionRepository interface {
 	Save(ctx context.Context, session *Session) error
 	FindByToken(ctx context.Context, token string) (*Session, error)
 	DeleteByToken(ctx context.Context, token string) error
+	GetUsedAvatars(ctx context.Context) (map[string]bool, error)
 }
 
 // ImageStorage определяет контракт для работы с файловым хранилищем (S3, MinIO).

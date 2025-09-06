@@ -3,6 +3,8 @@ package database
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"time"
 
 	"1337b04rd/internal/domain"
 )
@@ -60,4 +62,33 @@ func (r *sessionRepo) DeleteByToken(ctx context.Context, token string) error {
 	query := `DELETE FROM sessions WHERE token = $1`
 	_, err := r.db.ExecContext(ctx, query, token)
 	return err
+}
+
+func (r *sessionRepo) GetUsedAvatars(ctx context.Context) (map[string]bool, error) {
+	query := `
+		SELECT DISTINCT user_avatar 
+		FROM sessions 
+		WHERE expires_at > $1 AND user_avatar != ''
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, time.Now())
+	if err != nil {
+		return nil, fmt.Errorf("failed to query used avatars: %w", err)
+	}
+	defer rows.Close()
+
+	usedAvatars := make(map[string]bool)
+	for rows.Next() {
+		var avatar string
+		if err := rows.Scan(&avatar); err != nil {
+			return nil, fmt.Errorf("failed to scan avatar: %w", err)
+		}
+		usedAvatars[avatar] = true
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating rows: %w", err)
+	}
+
+	return usedAvatars, nil
 }

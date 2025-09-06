@@ -15,7 +15,7 @@ type PostRepository struct {
 }
 
 // NewPostRepository создает новый экземпляр PostRepository
-func NewPostRepository(db *DB) *PostRepository {
+func NewPostRepo(db *DB) *PostRepository {
 	return &PostRepository{db: db}
 }
 
@@ -62,7 +62,7 @@ func (r *PostRepository) FindByID(ctx context.Context, id int64) (*domain.Post, 
 
 	err := r.db.QueryRowContext(ctx, query, id).Scan(
 		&post.ID, &post.Title, &post.Text, &post.UserName, &post.UserAvatar,
-		&post.ImageURL, &post.CreatedAt, &post.UpdatedAt, &post.LastActivity, &post.IsArchived,
+		&imageURL, &post.CreatedAt, &post.UpdatedAt, &post.LastActivity, &post.IsArchived,
 	)
 	if err != nil {
 		if err == sql.ErrNoRows {

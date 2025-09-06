@@ -138,15 +138,21 @@
     <!-- Main Post -->
     <div class="post">
         <div class="header">
+            {{if .UserAvatar}}
             <img src="{{.UserAvatar}}" alt="Avatar" width="50" height="50">
+            {{else}}
+            <img src="/static/default-avatar.png" alt="Default Avatar" width="50" height="50">
+            {{end}}
             <div>
-                <b>{{.UserName}}</b><br>
-                <small>{{.CreatedAt}}</small><br>
+                <b>{{if .UserName}}{{.UserName}}{{else}}Anonymous{{end}}</b><br>
+                <small>{{.CreatedAt.Format "2006-01-02 15:04:05"}}</small><br>
                 <small>ID: {{.ID}}</small>
             </div>
         </div>
         <div class="content">
+            {{if .ImageURL}}
             <img src="{{.ImageURL}}" alt="Post Image">
+            {{end}}
             <div class="text">
                 <h3>{{.Title}}</h3>
                 <p>{{.Text}}</p>
@@ -157,21 +163,45 @@
     <!-- Comments Section -->
     <div class="comments">
         <h2>Comments</h2>
+        {{if .Comments}}
         <ul class="comment-list">
             {{range .Comments}}
             <li class="comment" data-comment-id="{{.ID}}">
                 <div class="header">
+                    {{if .UserAvatar}}
                     <img src="{{.UserAvatar}}" alt="Avatar" width="40" height="40">
+                    {{else}}
+                    <img src="/static/default-avatar.png" alt="Default Avatar" width="40" height="40">
+                    {{end}}
                     <div>
-                        <b>{{.UserName}}</b><br>
-                        <small>{{.CreatedAt}}</small><br>
+                        <b>{{if .UserName}}{{.UserName}}{{else}}Anonymous{{end}}</b><br>
+                        <small>{{.CreatedAt.Format "2006-01-02 15:04:05"}}</small><br>
                         <small>ID: {{.ID}}</small>
                     </div>
                 </div>
                 <div class="content">
                     <p>{{.Text}}</p>
+                    {{if $.Session}}
                     <button class="reply-button" data-comment-id="{{.ID}}">Reply</button>
+                    {{end}}
                 </div>
+
+                <!-- Reply Form (initially hidden) -->
+                {{if $.Session}}
+                <div class="reply-form" id="reply-form-{{.ID}}">
+                    <h4>Reply to comment {{.ID}}</h4>
+                    <form action="/comments/reply" method="POST">
+                        <input type="hidden" name="post_id" value="{{$.ID}}">
+                        <input type="hidden" name="parent_comment_id" value="{{.ID}}">
+                        <label for="user_name">Name (optional):</label><br>
+                        <input type="text" name="user_name" placeholder="{{if $.Session.CustomName}}{{$.Session.CustomName}}{{else}}{{$.Session.UserName}}{{end}}"><br>
+                        <label for="content">Reply:</label><br>
+                        <textarea name="content" placeholder="Write your reply here..." rows="3" required></textarea><br><br>
+                        <input type="submit" value="Reply">
+                        <button type="button" class="cancel-reply" data-comment-id="{{.ID}}">Cancel</button>
+                    </form>
+                </div>
+                {{end}}
 
                 <!-- Reply List (Nested) -->
                 {{if .Replies}}
@@ -179,8 +209,8 @@
                     {{range .Replies}}
                     <li class="reply">
                         <div class="header">
-                            <b>{{.UserName}}</b><br>
-                            <small>{{.CreatedAt}}</small><br>
+                            <b>{{if .UserName}}{{.UserName}}{{else}}Anonymous{{end}}</b><br>
+                            <small>{{.CreatedAt.Format "2006-01-02 15:04:05"}}</small><br>
                             <small>ID: {{.ID}}</small>
                         </div>
                         <div class="content">
@@ -193,44 +223,52 @@
             </li>
             {{end}}
         </ul>
+        {{else}}
+        <p>No comments yet.</p>
+        {{end}}
     </div>
 
-    <!-- Add a Comment or Reply Section -->
-    <div class="add-comment">
-        <h3>Add a Comment</h3>
-        <form action="/comments/create" method="POST">
-            <input type="hidden" name="parent_comment_id" value="">
-            <input type="hidden" name="post_id" value="{{.ID}}">
-            <textarea name="content" placeholder="Write your comment here..." rows="4" cols="50" required></textarea><br><br>
-            <input type="submit" value="Submit">
-        </form>
-    </div>
-    <div style="text-align:center; margin:20px;">
-  <a href="/catalog">Back to Catalog</a> | 
-  <a href="/archive">Archive</a>
+    <!-- Add a Comment or Reply Section - only show if user has session -->
+{{if .Session}}
+<div class="add-comment">
+    <h3>Add a Comment</h3>
+    <form action="/comments/create" method="POST">
+        <input type="hidden" name="parent_comment_id" value="">
+        <input type="hidden" name="post_id" value="{{.ID}}">
+        <label for="user_name">Name (optional):</label><br>
+        <input type="text" name="user_name" placeholder="{{if .Session.CustomName}}{{.Session.CustomName}}{{else}}{{.Session.UserName}}{{end}}" style="width: calc(100% - 24px); margin-bottom: 10px; padding: 8px;"><br>
+        <textarea name="content" placeholder="Write your comment here..." rows="4" cols="50" required></textarea><br><br>
+        <input type="submit" value="Submit">
+    </form>
 </div>
+{{end}}
+    
+    <!-- Navigation links - always show -->
+    <div style="text-align:center; margin:20px;">
+        <a href="/catalog">Back to Catalog</a> | 
+        <a href="/archive">Archive</a>
+    </div>
 </main>
 
 <script>
     document.addEventListener("DOMContentLoaded", function() {
-    document.querySelectorAll(".reply-button").forEach(button => {
-        button.addEventListener("click", function() {
-            const commentID = this.getAttribute("data-comment-id");
-            console.log("Replying to comment ID:", commentID); // Для проверки
-            // Найти поле для parent_comment_id
-            const parentInput = document.querySelector("input[name='parent_comment_id']");
-            if (parentInput) {
-                parentInput.value = commentID; // Устанавливаем parent_comment_id
-                console.log("Updated parent_comment_id to:", commentID);
-            } else {
-                console.error("Parent comment input field not found!");
-            }
-            // Устанавливаем фокус на текстовое поле для ввода комментария
-            document.querySelector("textarea[name='content']").focus();
+        document.querySelectorAll(".reply-button").forEach(button => {
+            button.addEventListener("click", function() {
+                const commentID = this.getAttribute("data-comment-id");
+                console.log("Replying to comment ID:", commentID);
+                
+                const parentInput = document.querySelector("input[name='parent_comment_id']");
+                if (parentInput) {
+                    parentInput.value = commentID;
+                    console.log("Updated parent_comment_id to:", commentID);
+                } else {
+                    console.error("Parent comment input field not found!");
+                }
+                
+                document.querySelector("textarea[name='text']").focus();
+            });
         });
     });
-});
-
 </script>
 </body>
 </html>

@@ -1,14 +1,15 @@
 package handlers
 
 import (
-	"1337b04rd/internal/domain"
-	"1337b04rd/internal/domain/service"
 	"fmt"
 	"html/template"
 	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
+
+	"1337b04rd/internal/domain"
+	"1337b04rd/internal/domain/service"
 )
 
 // PostHandler отвечает за маршруты, связанные с постами
@@ -83,12 +84,35 @@ func (h *PostHandler) PostByID(w http.ResponseWriter, r *http.Request) {
 
 	h.logger.Info("post loaded", slog.Int64("id", id), slog.Int("comments_count", len(comments)))
 
+	// Get session from context for template data
+	session, _ := GetSessionFromContext(r.Context())
+
+	// Ensure all required fields are present with fallbacks
+	if post.UserAvatar == "" {
+		post.UserAvatar = "/static/default-avatar.png"
+	}
+	if post.UserName == "" {
+		post.UserName = "Anonymous"
+	}
+
+	// Ensure comment fields are properly set
+	for _, comment := range comments {
+		if comment.UserAvatar == "" {
+			comment.UserAvatar = "/static/default-avatar.png"
+		}
+		if comment.UserName == "" {
+			comment.UserName = "Anonymous"
+		}
+	}
+
 	data := struct {
 		*domain.Post
 		Comments []*domain.Comment
+		Session  *domain.Session
 	}{
 		Post:     post,
 		Comments: comments,
+		Session:  session,
 	}
 
 	if err := h.templates.ExecuteTemplate(w, "post.html", data); err != nil {

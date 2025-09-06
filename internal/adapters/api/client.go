@@ -1,7 +1,6 @@
 package api
 
 import (
-	"1337b04rd/internal/domain"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -10,6 +9,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"1337b04rd/internal/domain"
 )
 
 const (
@@ -73,6 +74,8 @@ func NewRickMortyClient(logger *slog.Logger) *RickMortyClient {
 
 // GetRandomIdentity возвращает случайную личность персонажа
 func (c *RickMortyClient) GetRandomIdentity(ctx context.Context) (*domain.UserIdentity, error) {
+	c.Logger.Info("fetching random identity from Rick and Morty API")
+	
 	characters, err := c.GetAllCharacters(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get characters: %w", err)

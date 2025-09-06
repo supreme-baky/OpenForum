@@ -40,11 +40,39 @@ func (s *PostService) GetPostWithComments(ctx context.Context, postID int64) (*d
 	if err != nil {
 		return nil, nil, err
 	}
-	comments, err := s.commentRepo.FindByPostID(ctx, postID)
+	if post == nil {
+		return nil, nil, nil
+	}
+
+	allComments, err := s.commentRepo.FindByPostID(ctx, postID)
 	if err != nil {
 		return nil, nil, err
 	}
-	return post, comments, nil
+
+	// Structure comments into a nested hierarchy
+	topLevelComments := make([]*domain.Comment, 0)
+	commentMap := make(map[int64]*domain.Comment)
+
+	// First pass: create map of all comments
+	for _, comment := range allComments {
+		commentMap[comment.ID] = comment
+		comment.Replies = make([]*domain.Comment, 0) // Initialize replies slice
+	}
+
+	// Second pass: organize into hierarchy
+	for _, comment := range allComments {
+		if comment.ParentCommentID == nil {
+			// This is a top-level comment
+			topLevelComments = append(topLevelComments, comment)
+		} else {
+			// This is a reply
+			if parent, exists := commentMap[*comment.ParentCommentID]; exists {
+				parent.Replies = append(parent.Replies, comment)
+			}
+		}
+	}
+
+	return post, topLevelComments, nil
 }
 
 // Replace username everywhere (posts + comments)
@@ -122,4 +150,27 @@ func (s *PostService) UploadImage(ctx context.Context, filename string, fileData
 
 	// Use ImageStorage interface (will be injected as S3 adapter)
 	return s.imageStorage.Upload(ctx, s.imageStorage.GetPostImagesBucket(), uniqueFilename, fileData)
+}
+
+// ArchivePost marks a post as archived (moves from catalog to archive)
+func (s *PostService) ArchivePost(ctx context.Context, postID int64) error {
+	// First get the post
+	post, err := s.postRepo.FindByID(ctx, postID)
+	if err != nil {
+		return fmt.Errorf("failed to find post %d: %w", postID, err)
+	}
+	if post == nil {
+		return fmt.Errorf("post %d not found", postID)
+	}
+
+	// Mark as archived
+	post.IsArchived = true
+	post.UpdatedAt = time.Now()
+
+	// Update in database
+	if err := s.postRepo.Save(ctx, post); err != nil {
+		return fmt.Errorf("failed to archive post %d: %w", postID, err)
+	}
+
+	return nil
 }
