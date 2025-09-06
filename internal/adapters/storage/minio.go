@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"1337b04rd/config"
 	"bytes"
 	"context"
 	"fmt"
@@ -12,15 +13,26 @@ import (
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
-
-	"1337b04rd/config"
 )
+
+type MinioClient interface {
+	PutObject(ctx context.Context, bucketName, objectName string,
+		reader *bytes.Reader, objectSize int64, opts minio.PutObjectOptions) (minio.UploadInfo, error)
+
+	RemoveObject(ctx context.Context, bucketName, objectName string,
+		opts minio.RemoveObjectOptions) error
+
+	BucketExists(ctx context.Context, bucketName string) (bool, error)
+
+	MakeBucket(ctx context.Context, bucketName string, opts minio.MakeBucketOptions) error
+}
 
 // S3Storage implements domain.ImageStorage interface
 type S3Storage struct {
-	client *minio.Client
-	config *config.S3Config
-	logger *slog.Logger
+	client1 MinioClient
+	client  *minio.Client
+	config  *config.S3Config
+	logger  *slog.Logger
 }
 
 // NewS3Storage creates new S3Storage instance

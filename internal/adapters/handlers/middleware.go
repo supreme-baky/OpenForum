@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"1337b04rd/config"
+	"1337b04rd/internal/domain"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -8,9 +10,6 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
-
-	"1337b04rd/config"
-	"1337b04rd/internal/domain"
 )
 
 // ContextKey тип для ключей контекста
@@ -63,7 +62,7 @@ func (m *SessionMiddleware) Middleware(next http.Handler) http.Handler {
 			}
 
 			// Устанавливаем cookie
-			m.setSessionCookie(w, session.Token)
+			m.SetSessionCookie(w, session.Token)
 			m.logger.Info("created new session", "token", session.Token[:8]+"...")
 		} else {
 			// Ищем существующую сессию
@@ -77,7 +76,7 @@ func (m *SessionMiddleware) Middleware(next http.Handler) http.Handler {
 					return
 				}
 
-				m.setSessionCookie(w, session.Token)
+				m.SetSessionCookie(w, session.Token)
 				m.logger.Info("created new session after expiry", "token", session.Token[:8]+"...")
 			}
 		}
@@ -85,7 +84,7 @@ func (m *SessionMiddleware) Middleware(next http.Handler) http.Handler {
 		// Добавляем сессию в контекст
 		ctx = context.WithValue(ctx, SessionContextKey, session)
 		ctx = context.WithValue(ctx, UserContextKey, &domain.UserIdentity{
-			Name:      getDisplayName(session),
+			Name:      GetDisplayName(session),
 			AvatarURL: session.UserAvatar,
 		})
 
@@ -96,7 +95,7 @@ func (m *SessionMiddleware) Middleware(next http.Handler) http.Handler {
 // createNewSession создает новую сессию пользователя
 func (m *SessionMiddleware) createNewSession(ctx context.Context) (*domain.Session, error) {
 	// Генерируем токен сессии
-	token, err := generateSessionToken()
+	token, err := GenerateSessionToken()
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate session token: %w", err)
 	}
@@ -125,8 +124,8 @@ func (m *SessionMiddleware) createNewSession(ctx context.Context) (*domain.Sessi
 	return session, nil
 }
 
-// setSessionCookie устанавливает cookie сессии
-func (m *SessionMiddleware) setSessionCookie(w http.ResponseWriter, token string) {
+// SetSessionCookie устанавливает cookie сессии
+func (m *SessionMiddleware) SetSessionCookie(w http.ResponseWriter, token string) {
 	cookie := &http.Cookie{
 		Name:     m.config.CookieName,
 		Value:    token,
@@ -140,8 +139,8 @@ func (m *SessionMiddleware) setSessionCookie(w http.ResponseWriter, token string
 	http.SetCookie(w, cookie)
 }
 
-// generateSessionToken генерирует случайный токен сессии
-func generateSessionToken() (string, error) {
+// GenerateSessionToken генерирует случайный токен сессии
+func GenerateSessionToken() (string, error) {
 	bytes := make([]byte, 32)
 	if _, err := rand.Read(bytes); err != nil {
 		return "", err
@@ -149,8 +148,8 @@ func generateSessionToken() (string, error) {
 	return hex.EncodeToString(bytes), nil
 }
 
-// getDisplayName возвращает отображаемое имя пользователя
-func getDisplayName(session *domain.Session) string {
+// GetDisplayName возвращает отображаемое имя пользователя
+func GetDisplayName(session *domain.Session) string {
 	if session.CustomName != "" {
 		return session.CustomName
 	}
@@ -164,7 +163,7 @@ func LoggingMiddleware(logger *slog.Logger) func(http.Handler) http.Handler {
 			start := time.Now()
 
 			// Создаем wrapper для ResponseWriter чтобы захватить status code
-			wrapped := &responseWriter{ResponseWriter: w, statusCode: http.StatusOK}
+			wrapped := &ResponseWriter{ResponseWriter: w, StatusCode: http.StatusOK}
 
 			next.ServeHTTP(wrapped, r)
 
@@ -175,20 +174,20 @@ func LoggingMiddleware(logger *slog.Logger) func(http.Handler) http.Handler {
 				slog.String("path", r.URL.Path),
 				slog.String("remote_addr", r.RemoteAddr),
 				slog.String("user_agent", r.UserAgent()),
-				slog.Int("status_code", wrapped.statusCode),
+				slog.Int("status_code", wrapped.StatusCode),
 				slog.Duration("duration", duration))
 		})
 	}
 }
 
-// responseWriter wrapper для захвата status code
-type responseWriter struct {
+// ResponseWriter wrapper для захвата status code
+type ResponseWriter struct {
 	http.ResponseWriter
-	statusCode int
+	StatusCode int
 }
 
-func (rw *responseWriter) WriteHeader(code int) {
-	rw.statusCode = code
+func (rw *ResponseWriter) WriteHeader(code int) {
+	rw.StatusCode = code
 	rw.ResponseWriter.WriteHeader(code)
 }
 

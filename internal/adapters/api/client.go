@@ -1,6 +1,7 @@
 package api
 
 import (
+	"1337b04rd/internal/domain"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -9,8 +10,6 @@ import (
 	"net/http"
 	"sync"
 	"time"
-
-	"1337b04rd/internal/domain"
 )
 
 const (
@@ -53,28 +52,28 @@ type Origin struct {
 
 // RickMortyClient реализует интерфейс domain.AvatarProvider
 type RickMortyClient struct {
-	client       *http.Client
-	logger       *slog.Logger
-	charactersmu sync.RWMutex
-	characters   []Character
-	lastFetch    time.Time
-	cacheTTL     time.Duration
+	Client       *http.Client
+	Logger       *slog.Logger
+	CharactersMu sync.RWMutex
+	Characters   []Character
+	LastFetch    time.Time
+	CacheTTL     time.Duration
 }
 
 // NewRickMortyClient создает новый клиент для Rick and Morty API
 func NewRickMortyClient(logger *slog.Logger) *RickMortyClient {
 	return &RickMortyClient{
-		client: &http.Client{
+		Client: &http.Client{
 			Timeout: 30 * time.Second,
 		},
-		logger:   logger,
-		cacheTTL: 1 * time.Hour, // Кеш на 1 час
+		Logger:   logger,
+		CacheTTL: 1 * time.Hour, // Кеш на 1 час
 	}
 }
 
 // GetRandomIdentity возвращает случайную личность персонажа
 func (c *RickMortyClient) GetRandomIdentity(ctx context.Context) (*domain.UserIdentity, error) {
-	characters, err := c.getAllCharacters(ctx)
+	characters, err := c.GetAllCharacters(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get characters: %w", err)
 	}
@@ -87,7 +86,7 @@ func (c *RickMortyClient) GetRandomIdentity(ctx context.Context) (*domain.UserId
 	randomIndex := rand.Intn(len(characters))
 	character := characters[randomIndex]
 
-	c.logger.Info("selected random character",
+	c.Logger.Info("selected random character",
 		slog.Int("id", character.ID),
 		slog.String("name", character.Name))
 
@@ -99,7 +98,7 @@ func (c *RickMortyClient) GetRandomIdentity(ctx context.Context) (*domain.UserId
 
 // GetUniqueIdentity возвращает уникальную личность, не используемую другими пользователями
 func (c *RickMortyClient) GetUniqueIdentity(ctx context.Context, usedAvatars map[string]bool) (*domain.UserIdentity, error) {
-	characters, err := c.getAllCharacters(ctx)
+	characters, err := c.GetAllCharacters(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get characters: %w", err)
 	}
@@ -118,7 +117,7 @@ func (c *RickMortyClient) GetUniqueIdentity(ctx context.Context, usedAvatars map
 
 	// Если все аватары используются, возвращаем случайного
 	if len(availableCharacters) == 0 {
-		c.logger.Warn("all avatars are in use, returning random character")
+		c.Logger.Warn("all avatars are in use, returning random character")
 		return c.GetRandomIdentity(ctx)
 	}
 
@@ -126,7 +125,7 @@ func (c *RickMortyClient) GetUniqueIdentity(ctx context.Context, usedAvatars map
 	randomIndex := rand.Intn(len(availableCharacters))
 	character := availableCharacters[randomIndex]
 
-	c.logger.Info("selected unique character",
+	c.Logger.Info("selected unique character",
 		slog.Int("id", character.ID),
 		slog.String("name", character.Name),
 		slog.Int("available_count", len(availableCharacters)))
@@ -137,50 +136,50 @@ func (c *RickMortyClient) GetUniqueIdentity(ctx context.Context, usedAvatars map
 	}, nil
 }
 
-// getAllCharacters получает всех персонажей с кешированием
-func (c *RickMortyClient) getAllCharacters(ctx context.Context) ([]Character, error) {
-	c.charactersmu.RLock()
+// GetAllCharacters получает всех персонажей с кешированием
+func (c *RickMortyClient) GetAllCharacters(ctx context.Context) ([]Character, error) {
+	c.CharactersMu.RLock()
 	// Проверяем актуальность кеша
-	if len(c.characters) > 0 && time.Since(c.lastFetch) < c.cacheTTL {
-		defer c.charactersmu.RUnlock()
-		return c.characters, nil
+	if len(c.Characters) > 0 && time.Since(c.LastFetch) < c.CacheTTL {
+		defer c.CharactersMu.RUnlock()
+		return c.Characters, nil
 	}
-	c.charactersmu.RUnlock()
+	c.CharactersMu.RUnlock()
 
 	// Обновляем кеш
-	c.charactersmu.Lock()
-	defer c.charactersmu.Unlock()
+	c.CharactersMu.Lock()
+	defer c.CharactersMu.Unlock()
 
 	// Двойная проверка после получения блокировки
-	if len(c.characters) > 0 && time.Since(c.lastFetch) < c.cacheTTL {
-		return c.characters, nil
+	if len(c.Characters) > 0 && time.Since(c.LastFetch) < c.CacheTTL {
+		return c.Characters, nil
 	}
 
-	c.logger.Info("fetching characters from Rick and Morty API")
+	c.Logger.Info("fetching characters from Rick and Morty API")
 
-	characters, err := c.fetchAllCharacters(ctx)
+	characters, err := c.FetchAllCharacters(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	c.characters = characters
-	c.lastFetch = time.Now()
+	c.Characters = characters
+	c.LastFetch = time.Now()
 
-	c.logger.Info("characters cache updated",
+	c.Logger.Info("characters cache updated",
 		slog.Int("count", len(characters)))
 
 	return characters, nil
 }
 
-// fetchAllCharacters загружает всех персонажей из API
-func (c *RickMortyClient) fetchAllCharacters(ctx context.Context) ([]Character, error) {
+// FetchAllCharacters загружает всех персонажей из API
+func (c *RickMortyClient) FetchAllCharacters(ctx context.Context) ([]Character, error) {
 	var allCharacters []Character
 	currentURL := charactersURL
 
 	for currentURL != "" {
 		var resp CharacterResponse
 
-		err := c.makeRequestWithRetry(ctx, currentURL, &resp)
+		err := c.MakeRequestWithRetry(ctx, currentURL, &resp)
 		if err != nil {
 			return nil, fmt.Errorf("failed to fetch characters from %s: %w", currentURL, err)
 		}
@@ -188,7 +187,7 @@ func (c *RickMortyClient) fetchAllCharacters(ctx context.Context) ([]Character, 
 		allCharacters = append(allCharacters, resp.Results...)
 		currentURL = resp.Info.Next
 
-		c.logger.Debug("fetched page of characters",
+		c.Logger.Debug("fetched page of characters",
 			slog.Int("page_count", len(resp.Results)),
 			slog.Int("total_count", len(allCharacters)),
 			slog.String("next_url", currentURL))
@@ -204,13 +203,13 @@ func (c *RickMortyClient) fetchAllCharacters(ctx context.Context) ([]Character, 
 	return allCharacters, nil
 }
 
-// makeRequestWithRetry выполняет HTTP запрос с повторными попытками
-func (c *RickMortyClient) makeRequestWithRetry(ctx context.Context, url string, target interface{}) error {
+// MakeRequestWithRetry выполняет HTTP запрос с повторными попытками
+func (c *RickMortyClient) MakeRequestWithRetry(ctx context.Context, url string, target interface{}) error {
 	var lastErr error
 
 	for attempt := 0; attempt < maxRetries; attempt++ {
 		if attempt > 0 {
-			c.logger.Warn("retrying request",
+			c.Logger.Warn("retrying request",
 				slog.String("url", url),
 				slog.Int("attempt", attempt+1))
 
@@ -229,7 +228,7 @@ func (c *RickMortyClient) makeRequestWithRetry(ctx context.Context, url string, 
 
 		req.Header.Set("User-Agent", "1337b04rd/1.0")
 
-		resp, err := c.client.Do(req)
+		resp, err := c.Client.Do(req)
 		if err != nil {
 			lastErr = fmt.Errorf("failed to execute request: %w", err)
 			continue
@@ -260,7 +259,7 @@ func (c *RickMortyClient) GetCharacterByID(ctx context.Context, id int) (*Charac
 	url := fmt.Sprintf("%s/%d", charactersURL, id)
 
 	var character Character
-	err := c.makeRequestWithRetry(ctx, url, &character)
+	err := c.MakeRequestWithRetry(ctx, url, &character)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get character by ID %d: %w", id, err)
 	}
@@ -271,7 +270,7 @@ func (c *RickMortyClient) GetCharacterByID(ctx context.Context, id int) (*Charac
 // GetTotalCharacters возвращает общее количество персонажей
 func (c *RickMortyClient) GetTotalCharacters(ctx context.Context) (int, error) {
 	var resp CharacterResponse
-	err := c.makeRequestWithRetry(ctx, charactersURL, &resp)
+	err := c.MakeRequestWithRetry(ctx, charactersURL, &resp)
 	if err != nil {
 		return 0, fmt.Errorf("failed to get total characters count: %w", err)
 	}
@@ -285,7 +284,7 @@ func (c *RickMortyClient) Health(ctx context.Context) error {
 	defer cancel()
 
 	var resp CharacterResponse
-	err := c.makeRequestWithRetry(ctx, charactersURL+"?page=1", &resp)
+	err := c.MakeRequestWithRetry(ctx, charactersURL+"?page=1", &resp)
 	if err != nil {
 		return fmt.Errorf("Rick and Morty API health check failed: %w", err)
 	}

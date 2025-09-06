@@ -1,15 +1,14 @@
 package handlers
 
 import (
+	"1337b04rd/internal/domain"
+	"1337b04rd/internal/domain/service"
 	"fmt"
 	"html/template"
 	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
-
-	"1337b04rd/internal/domain"
-	"1337b04rd/internal/domain/service"
 )
 
 // PostHandler отвечает за маршруты, связанные с постами
