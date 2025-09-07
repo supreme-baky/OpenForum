@@ -82,6 +82,26 @@ func (h *CommentHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Check if post is archived before allowing comments
+	post, err := h.postService.GetPostByID(r.Context(), postID)
+	if err != nil {
+		h.logger.Error("failed to get post for comment validation", slog.Any("err", err))
+		http.Error(w, "Post not found", http.StatusNotFound)
+		return
+	}
+
+	if post == nil {
+		h.logger.Warn("post not found for comment", slog.Int64("post_id", postID))
+		http.Error(w, "Post not found", http.StatusNotFound)
+		return
+	}
+
+	if post.IsArchived {
+		h.logger.Warn("attempt to comment on archived post", slog.Int64("post_id", postID))
+		http.Error(w, "Cannot comment on archived posts", http.StatusForbidden)
+		return
+	}
+
 	// Determine final username
 	finalUserName := session.UserName
 	if customName != "" && customName != "Anonymous" {

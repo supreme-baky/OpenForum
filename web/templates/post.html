@@ -146,7 +146,8 @@
             <div>
                 <b>{{if .UserName}}{{.UserName}}{{else}}Anonymous{{end}}</b><br>
                 <small>{{.CreatedAt.Format "2006-01-02 15:04:05"}}</small><br>
-                <small>ID: {{.ID}}</small>
+                <small>ID: <a href="#" class="clickable-id" data-id="{{.ID}}" data-type="post">{{.ID}}</a></small>
+
             </div>
         </div>
         <div class="content">
@@ -176,7 +177,7 @@
                     <div>
                         <b>{{if .UserName}}{{.UserName}}{{else}}Anonymous{{end}}</b><br>
                         <small>{{.CreatedAt.Format "2006-01-02 15:04:05"}}</small><br>
-                        <small>ID: {{.ID}}</small>
+                        <small>ID: <a href="#" class="clickable-id" data-id="{{.ID}}" data-type="comment">{{.ID}}</a></small>
                     </div>
                 </div>
                 <div class="content">
@@ -211,7 +212,7 @@
                         <div class="header">
                             <b>{{if .UserName}}{{.UserName}}{{else}}Anonymous{{end}}</b><br>
                             <small>{{.CreatedAt.Format "2006-01-02 15:04:05"}}</small><br>
-                            <small>ID: {{.ID}}</small>
+                            <small>ID: <a href="#" class="clickable-id" data-id="{{.ID}}" data-type="comment">{{.ID}}</a></small>
                         </div>
                         <div class="content">
                             <p>{{.Text}}</p>
@@ -249,26 +250,88 @@
         <a href="/archive">Archive</a>
     </div>
 </main>
-
 <script>
-    document.addEventListener("DOMContentLoaded", function() {
-        document.querySelectorAll(".reply-button").forEach(button => {
-            button.addEventListener("click", function() {
-                const commentID = this.getAttribute("data-comment-id");
-                console.log("Replying to comment ID:", commentID);
-                
+document.addEventListener("DOMContentLoaded", function() {
+    // Handle clickable IDs
+    document.querySelectorAll(".clickable-id").forEach(link => {
+        link.addEventListener("click", function(e) {
+            e.preventDefault();
+            const id = this.getAttribute("data-id");
+            const type = this.getAttribute("data-type");
+            
+            if (type === "comment") {
+                // Set parent comment ID for reply
                 const parentInput = document.querySelector("input[name='parent_comment_id']");
                 if (parentInput) {
-                    parentInput.value = commentID;
-                    console.log("Updated parent_comment_id to:", commentID);
-                } else {
-                    console.error("Parent comment input field not found!");
+                    parentInput.value = id;
                 }
                 
-                document.querySelector("textarea[name='text']").focus();
-            });
+                // Focus on main comment textarea
+                const mainTextarea = document.querySelector(".add-comment textarea[name='content']");
+                if (mainTextarea) {
+                    mainTextarea.focus();
+                    mainTextarea.placeholder = `Replying to comment ${id}...`;
+                }
+            } else if (type === "post") {
+                // Clear parent comment ID for top-level reply
+                const parentInput = document.querySelector("input[name='parent_comment_id']");
+                if (parentInput) {
+                    parentInput.value = "";
+                }
+                
+                // Focus on main comment textarea
+                const mainTextarea = document.querySelector(".add-comment textarea[name='content']");
+                if (mainTextarea) {
+                    mainTextarea.focus();
+                    mainTextarea.placeholder = "Replying to post...";
+                }
+            }
         });
     });
+
+    // Handle reply button clicks
+    document.querySelectorAll(".reply-button").forEach(button => {
+        button.addEventListener("click", function() {
+            const commentID = this.getAttribute("data-comment-id");
+            
+            // Hide all other reply forms
+            document.querySelectorAll(".reply-form").forEach(form => {
+                form.style.display = "none";
+            });
+            
+            // Show the reply form for this comment
+            const replyForm = document.getElementById("reply-form-" + commentID);
+            if (replyForm) {
+                replyForm.style.display = "block";
+                const textarea = replyForm.querySelector("textarea");
+                if (textarea) {
+                    textarea.focus();
+                }
+            }
+        });
+    });
+    
+    // Handle cancel reply buttons
+    document.querySelectorAll(".cancel-reply").forEach(button => {
+        button.addEventListener("click", function() {
+            const commentID = this.getAttribute("data-comment-id");
+            const replyForm = document.getElementById("reply-form-" + commentID);
+            if (replyForm) {
+                replyForm.style.display = "none";
+            }
+        });
+    });
+});
 </script>
+<style>
+.reply-form {
+    display: none;
+    margin-top: 10px;
+    padding: 10px;
+    background-color: #f9f9f9;
+    border-radius: 5px;
+}
+</style>
 </body>
 </html>
+

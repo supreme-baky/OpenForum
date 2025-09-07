@@ -1,50 +1,151 @@
-<!-- templates/archive-post.html -->
 <!DOCTYPE html>
 <html>
 <head>
     <title>{{.Post.Title}} (Archived)</title>
     <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f7fc;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        
+        .post-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .post-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        
+        .post-header img {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+        
+        .post-content img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            margin: 16px 0;
+        }
+        
         .comment {
             border: 1px solid #ccc;
-            padding: 10px;
-            margin: 10px 0;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+            background: #f9f9f9;
         }
+        
+        .comment-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        
         .comment img.avatar {
-            width: 50px;
-            vertical-align: middle;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
         }
-        .comment-content {
+        
+        .archived-notice {
+            background: #fff3cd;
+            color: #856404;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        
+        .back-button {
+            background: #4a6bdf;
+            color: white;
+            padding: 10px 20px;
+            text-decoration: none;
+            border-radius: 5px;
+            margin: 10px;
             display: inline-block;
-            vertical-align: middle;
-            margin-left: 10px;
+        }
+        
+        .back-button:hover {
+            background: #365bbf;
         }
     </style>
 </head>
 <body>
-<a href="/archive">Back to Archive</a>
-<h1>{{.Post.Title}} (Archived)</h1>
-<p>{{.Post.Content}}</p>
-{{if .Post.ImageURL}}
-<img src="{{.Post.ImageURL}}" alt="Post Image">
-{{end}}
-<p>Post ID: {{.Post.ID}}</p>
-<h2>Comments</h2>
-<div class="comments">
-    {{range .Comments}}
-    <div class="comment">
-        <img class="avatar" src="{{.AvatarURL}}" alt="User Avatar">
-        <div class="comment-content">
-            <p><strong>Comment ID:</strong> {{.ID}}</p>
-            {{if .ReplyToID}}
-            <p><em>Reply to ID: {{.ReplyToID}}</em></p>
+    <div class="post-container">
+        <a href="/archive" class="back-button">Back to Archive</a>
+        
+        <div class="archived-notice">
+            <strong>📚 This post is archived</strong> - No new comments can be added
+        </div>
+        
+        <div class="post-header">
+            {{if .Post.UserAvatar}}
+            <img src="{{.Post.UserAvatar}}" alt="User Avatar">
+            {{else}}
+            <img src="/static/default-avatar.png" alt="Default Avatar">
             {{end}}
-            <p>{{.Content}}</p>
+            <div>
+                <strong>{{if .Post.UserName}}{{.Post.UserName}}{{else}}Anonymous{{end}}</strong><br>
+                <small>{{.Post.CreatedAt.Format "2006-01-02 15:04:05"}}</small><br>
+                <small>Post ID: {{.Post.ID}}</small>
+            </div>
+        </div>
+        
+        <div class="post-content">
+            <h1>{{.Post.Title}}</h1>
+            {{if .Post.ImageURL}}
+            <img src="{{.Post.ImageURL}}" alt="Post Image">
+            {{end}}
+            <p>{{.Post.Text}}</p>
+        </div>
+        
+        <h2>Comments ({{len .Comments}})</h2>
+        <div class="comments">
+            {{range .Comments}}
+            <div class="comment">
+                <div class="comment-header">
+                    {{if .UserAvatar}}
+                    <img class="avatar" src="{{.UserAvatar}}" alt="User Avatar">
+                    {{else}}
+                    <img class="avatar" src="/static/default-avatar.png" alt="Default Avatar">
+                    {{end}}
+                    <div>
+                        <strong>{{if .UserName}}{{.UserName}}{{else}}Anonymous{{end}}</strong><br>
+                        <small>{{.CreatedAt.Format "2006-01-02 15:04:05"}}</small><br>
+                        <small>Comment ID: {{.ID}}</small>
+                        {{if .ParentCommentID}}
+                        <br><small><em>Reply to: {{.ParentCommentID}}</em></small>
+                        {{end}}
+                    </div>
+                </div>
+                <p>{{.Text}}</p>
+            </div>
+            {{else}}
+            <p>No comments available.</p>
+            {{end}}
+        </div>
+        
+        <div style="text-align: center; margin-top: 30px;">
+            <a href="/catalog" class="back-button">Go to Catalog</a>
+            <a href="/archive" class="back-button">Back to Archive</a>
         </div>
     </div>
-    {{else}}
-    <p>No comments available.</p>
-    {{end}}
-</div>
-<!-- Comment form is omitted since adding new comments is not allowed -->
 </body>
 </html>

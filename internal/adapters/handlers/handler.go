@@ -49,7 +49,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/post/", h.postHandler.PostByID)
 
 	// Show single archived post
-	mux.HandleFunc("/archive/post", h.postHandler.ArchiveByID)
+	mux.HandleFunc("/archive/post/", h.postHandler.ArchiveByID)
 
 	// ==== Comments ====
 	// Create new comment under specific post (ex: POST /comments/create?post_id=123)

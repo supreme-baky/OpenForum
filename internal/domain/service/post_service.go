@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"1337b04rd/internal/domain"
@@ -13,6 +14,7 @@ type PostService struct {
 	postRepo     domain.PostRepository
 	commentRepo  domain.CommentRepository
 	imageStorage domain.ImageStorage
+	logger       *slog.Logger
 }
 
 func NewPostService(
@@ -24,6 +26,7 @@ func NewPostService(
 		postRepo:     postRepo,
 		commentRepo:  commentRepo,
 		imageStorage: imageStorage,
+		logger:       slog.Default(),
 	}
 }
 
@@ -92,29 +95,60 @@ func (s *PostService) UpdateUserName(ctx context.Context, oldName, newName strin
 }
 
 // Delete old posts according to rules
-func (s *PostService) CleanupExpiredPosts(ctx context.Context) error {
+func (s *PostService) CleanupExpiredPosts(ctx context.Context, noCommentsLifetime, withCommentsLifetime time.Duration) error {
+	s.logger.Debug("starting cleanup process",
+		"no_comments_lifetime", noCommentsLifetime.String(),
+		"with_comments_lifetime", withCommentsLifetime.String())
+
 	now := time.Now()
 	posts, err := s.postRepo.FindAllActive(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to get active posts: %w", err)
 	}
 
+	s.logger.Debug("found active posts for cleanup", "count", len(posts))
+
 	for _, p := range posts {
+		shouldArchive := false
+		reason := ""
+
 		comments, err := s.commentRepo.FindByPostID(ctx, p.ID)
 		if err != nil {
-			return err
+			s.logger.Error("failed to get comments for post", "post_id", p.ID, "err", err)
+			continue
 		}
 
 		if len(comments) == 0 {
 			// Delete post if no comments after 10 minutes
-			if now.Sub(p.CreatedAt) > 10*time.Minute {
-				_ = s.postRepo.DeleteByID(ctx, p.ID)
+			if now.Sub(p.CreatedAt) > noCommentsLifetime {
+				shouldArchive = true
+				reason = fmt.Sprintf("no comments for %v", now.Sub(p.CreatedAt))
 			}
 		} else {
 			// Check last comment time
-			latest := comments[len(comments)-1].CreatedAt
-			if now.Sub(latest) > 15*time.Minute {
-				_ = s.postRepo.DeleteByID(ctx, p.ID)
+			var latestCommentTime time.Time
+			for _, comment := range comments {
+				if comment.CreatedAt.After(latestCommentTime) {
+					latestCommentTime = comment.CreatedAt
+				}
+			}
+
+			// Check if the last activity (latest comment) is older than withCommentsLifetime
+			if now.Sub(latestCommentTime) >= withCommentsLifetime {
+				shouldArchive = true
+				reason = fmt.Sprintf("last comment %v ago", now.Sub(latestCommentTime))
+			}
+		}
+
+		if shouldArchive {
+			s.logger.Info("archiving post due to inactivity",
+				"post_id", p.ID,
+				"title", p.Title,
+				"reason", reason,
+				"comment_count", len(comments))
+
+			if err := s.ArchivePost(ctx, p.ID); err != nil {
+				s.logger.Error("failed to archive post", "post_id", p.ID, "err", err)
 			}
 		}
 	}

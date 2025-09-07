@@ -21,6 +21,7 @@ func NewPostRepo(db *DB) *PostRepository {
 
 // Save сохраняет пост в базу данных
 func (r *PostRepository) Save(ctx context.Context, post *domain.Post) error {
+	// Insert new post
 	query := `
 		INSERT INTO posts (title, text, user_name, user_avatar, image_url, created_at, updated_at, last_activity, is_archived)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -66,7 +67,7 @@ func (r *PostRepository) FindByID(ctx context.Context, id int64) (*domain.Post, 
 	)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("post with id %d not found", id)
+			return nil, nil
 		}
 		return nil, fmt.Errorf("failed to find post: %w", err)
 	}
@@ -108,26 +109,51 @@ func (r *PostRepository) FindAllArchived(ctx context.Context) ([]*domain.Post, e
 // GetPostsForCleanup возвращает посты, которые нужно архивировать
 func (r *PostRepository) GetPostsForCleanup(ctx context.Context, noCommentsLifetime, withCommentsLifetime time.Duration) ([]*domain.Post, error) {
 	query := `
-		WITH post_comment_counts AS (
-			SELECT p.id, p.title, p.text, p.user_name, p.user_avatar, p.image_url,
-			       p.created_at, p.updated_at, p.last_activity, p.is_archived,
-			       COUNT(c.id) as comment_count
-			FROM posts p
-			LEFT JOIN comments c ON p.id = c.post_id
-			WHERE p.is_archived = false
-			GROUP BY p.id
+		SELECT p.id, p.title, p.text, p.user_name, p.user_avatar, p.image_url, p.created_at, p.updated_at, p.last_activity, p.is_archived,
+               COALESCE(MAX(c.created_at), p.created_at) as latest_activity,
+               COUNT(c.id) as comment_count
+        FROM posts p
+        LEFT JOIN comments c ON p.id = c.post_id
+        WHERE p.is_archived = false
+        GROUP BY p.id, p.title, p.text, p.user_name, p.user_avatar, p.image_url, p.created_at, p.updated_at, p.last_activity, p.is_archived
+        HAVING 
+            (COUNT(c.id) = 0 AND p.created_at < NOW() - INTERVAL '%d seconds') OR
+            (COUNT(c.id) > 0 AND COALESCE(MAX(c.created_at), p.created_at) < NOW() - INTERVAL '%d seconds')`
+
+	formattedQuery := fmt.Sprintf(query, int(noCommentsLifetime.Seconds()), int(withCommentsLifetime.Seconds()))
+
+	rows, err := r.db.QueryContext(ctx, formattedQuery)
+	if err != nil {
+		return nil, fmt.Errorf("failed to execute cleanup query: %w", err)
+	}
+	defer rows.Close()
+
+	var posts []*domain.Post
+	for rows.Next() {
+		var post domain.Post
+		var imageURL sql.NullString
+		var latestActivity time.Time
+		var commentCount int
+
+		err := rows.Scan(
+			&post.ID, &post.Title, &post.Text, &post.UserName, &post.UserAvatar,
+			&imageURL, &post.CreatedAt, &post.UpdatedAt, &post.LastActivity,
+			&post.IsArchived, &latestActivity, &commentCount,
 		)
-		SELECT id, title, text, user_name, user_avatar, image_url,
-		       created_at, updated_at, last_activity, is_archived
-		FROM post_comment_counts
-		WHERE 
-			(comment_count = 0 AND created_at < $1) OR
-			(comment_count > 0 AND last_activity < $2)`
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan post: %w", err)
+		}
+		// Handle nullable image URL
+		if imageURL.Valid {
+			post.ImageURL = imageURL.String
+		} else {
+			post.ImageURL = ""
+		}
 
-	noCommentsDeadline := time.Now().Add(-noCommentsLifetime)
-	withCommentsDeadline := time.Now().Add(-withCommentsLifetime)
+		posts = append(posts, &post)
+	}
 
-	return r.findPosts(ctx, query, noCommentsDeadline, withCommentsDeadline)
+	return posts, nil
 }
 
 // DeleteByID удаляет пост по ID (мягкое удаление - архивирование)
@@ -166,7 +192,7 @@ func (r *PostRepository) findPosts(ctx context.Context, query string, args ...in
 
 		err := rows.Scan(
 			&post.ID, &post.Title, &post.Text, &post.UserName, &post.UserAvatar,
-			&post.ImageURL, &post.CreatedAt, &post.UpdatedAt, &post.LastActivity, &post.IsArchived,
+			&imageURL, &post.CreatedAt, &post.UpdatedAt, &post.LastActivity, &post.IsArchived,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan post: %w", err)

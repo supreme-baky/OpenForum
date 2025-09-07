@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"1337b04rd/internal/domain"
@@ -82,6 +83,11 @@ func (h *PostHandler) PostByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if post.IsArchived {
+		http.Redirect(w, r, fmt.Sprintf("/archive/post/%d", post.ID), http.StatusSeeOther)
+		return
+	}
+
 	h.logger.Info("post loaded", slog.Int64("id", id), slog.Int("comments_count", len(comments)))
 
 	// Get session from context for template data
@@ -138,22 +144,19 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		title := r.Form.Get("title")
-		content := r.Form.Get("content")
-		userName := r.Form.Get("user_name")
+		title := strings.TrimSpace(r.Form.Get("title"))
+		content := strings.TrimSpace(r.Form.Get("content"))
+		userName := strings.TrimSpace(r.Form.Get("user_name"))
 
 		if title == "" || content == "" {
-			h.logger.Warn("missing fields in post creation",
-				slog.String("title", title),
-				slog.String("content", content),
-			)
-
 			data := map[string]interface{}{
-				"Error":    "Title and content are required fields",
+				"Error":    "Заполните все обязательные поля / Please fill all required fields",
 				"Title":    title,
 				"Content":  content,
 				"UserName": userName,
 			}
+
+			w.WriteHeader(http.StatusBadRequest)
 			if err := h.templates.ExecuteTemplate(w, "create-post.html", data); err != nil {
 				h.logger.Error("template error", slog.Any("err", err))
 				http.Error(w, "template error", http.StatusInternalServerError)
@@ -271,7 +274,8 @@ func (h *PostHandler) ArchiveByID(w http.ResponseWriter, r *http.Request) {
 
 	h.logger.Info("loading archive post", slog.Int64("id", id))
 
-	post, err := h.postService.GetPostByID(r.Context(), id)
+	// Get post with comments for archived post
+	post, comments, err := h.postService.GetPostWithComments(r.Context(), id)
 	if err != nil || post == nil {
 		h.logger.Warn("archive post not found", slog.Int64("id", id))
 		http.NotFound(w, r)
@@ -280,7 +284,18 @@ func (h *PostHandler) ArchiveByID(w http.ResponseWriter, r *http.Request) {
 
 	h.logger.Info("archive post loaded", slog.Int64("id", id), slog.String("title", post.Title))
 
-	if err := h.templates.ExecuteTemplate(w, "archive-post.html", post); err != nil {
+	// Prepare data for archive-post template
+	data := struct {
+		Post     *domain.Post
+		Comments []*domain.Comment
+	}{
+		Post:     post,
+		Comments: comments,
+	}
+
+	h.logger.Info("archive post loaded", slog.Int64("id", id), slog.String("title", post.Title))
+
+	if err := h.templates.ExecuteTemplate(w, "archive-post.html", data); err != nil {
 		h.logger.Error("template error", slog.Any("err", err))
 		http.Error(w, "template error", http.StatusInternalServerError)
 	}

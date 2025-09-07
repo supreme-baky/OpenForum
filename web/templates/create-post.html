@@ -33,8 +33,13 @@
     </nav>
     <br>
 </header>
+{{if .Error}}
+<div style="color: red; text-align: center; margin: 10px 0;">
+    <p><strong>{{.Error}}</strong></p>
+</div>
+{{end}}
 <main>
-    <form action="/create-post" method="POST" enctype="multipart/form-data">
+    <form action="/create-post" method="POST" enctype="multipart/form-data" onsubmit="return validateForm()">
         <table class="postForm">
             <tbody>
             <tr>
@@ -70,5 +75,23 @@
         </table>
     </form>
 </main>
+<script>
+function validateForm() {
+    const title = document.querySelector('input[name="title"]').value.trim();
+    const content = document.querySelector('textarea[name="content"]').value.trim();
+    
+    if (!title) {
+        alert('Заполните поле заголовка / Title field is required');
+        return false;
+    }
+    
+    if (!content) {
+        alert('Заполните поле содержания / Content field is required');
+        return false;
+    }
+    
+    return true;
+}
+</script>
 </body>
 </html>

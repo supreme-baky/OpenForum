@@ -116,13 +116,13 @@ Options:
 
 	// Start cleanup goroutine
 	go func() {
-		ticker := time.NewTicker(time.Duration(cfg.Cleanup.Interval) * time.Second)
+		ticker := time.NewTicker(cfg.Cleanup.Interval)
 		defer ticker.Stop()
 
 		logger.Info("cleanup goroutine started",
-			"interval", cfg.Cleanup.Interval,
-			"no_comments_lifetime", cfg.Cleanup.PostNoCommentsLifetime,
-			"with_comments_lifetime", cfg.Cleanup.PostWithCommentsLifetime)
+			"interval", cfg.Cleanup.Interval.String(),
+			"no_comments_lifetime", cfg.Cleanup.PostNoCommentsLifetime.String(),
+			"with_comments_lifetime", cfg.Cleanup.PostWithCommentsLifetime.String())
 
 		for {
 			select {
@@ -132,28 +132,13 @@ Options:
 			case <-ticker.C:
 				logger.Debug("running cleanup task")
 
-				noCommentsLifetime := time.Duration(cfg.Cleanup.PostNoCommentsLifetime) * time.Second
-				withCommentsLifetime := time.Duration(cfg.Cleanup.PostWithCommentsLifetime) * time.Second
-
-				postsToArchive, err := postRepo.GetPostsForCleanup(ctx, noCommentsLifetime, withCommentsLifetime)
-				if err != nil {
-					logger.Error("failed to get posts for cleanup", "err", err)
-					continue
-				}
-
-				if len(postsToArchive) == 0 {
-					logger.Debug("no posts to cleanup")
-					continue
-				}
-
-				logger.Info("archiving posts", "count", len(postsToArchive))
-
-				for _, post := range postsToArchive {
-					if err := postService.ArchivePost(ctx, post.ID); err != nil {
-						logger.Error("failed to archive post", "post_id", post.ID, "err", err)
-					} else {
-						logger.Info("post archived", "post_id", post.ID, "title", post.Title)
-					}
+				// Use the service method directly - it handles all the logic
+				if err := postService.CleanupExpiredPosts(
+					ctx,
+					cfg.Cleanup.PostNoCommentsLifetime,
+					cfg.Cleanup.PostWithCommentsLifetime,
+				); err != nil {
+					logger.Error("cleanup failed", "err", err)
 				}
 			}
 		}

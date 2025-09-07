@@ -62,14 +62,29 @@
 
     <nav>
         <!-- Navigation links -->
-        [<a href="catalog">Catalog</a>] |
-        [<a href="create-post">Create Post</a>]
+        [<a href="/catalog">Catalog</a>] |
+        [<a href="/create-post">Create Post</a>]
     </nav>
 </header>
 <main>
-    <section class="post-grid" id="postGrid">
-        <!-- Posts will be dynamically inserted here -->
-    </section>
+<section class="posts">
+    <ul class="list">
+        {{range .}}
+        <li class="post">
+            <a href="/archive/post/{{.ID}}">
+                {{if .ImageURL}}
+                <img src="{{.ImageURL}}" alt="Post Image">
+                {{else}}
+                <img src="data:image/svg+xml;base64,PHN2ZyBmaWxsPSJub25lIiB2aWV3Qm94PSIwIDAgMTg5IDUzIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPg==" alt="No image">
+                {{end}}
+                <h3>{{.Title}} (Archived)</h3>
+            </a>
+        </li>
+        {{else}}
+        <li><p>No archived posts found.</p></li>
+        {{end}}
+    </ul>
+</section>
 </main>
 </body>
 </html>
