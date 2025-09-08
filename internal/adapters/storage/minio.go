@@ -1,7 +1,6 @@
 package storage
 
 import (
-	"1337b04rd/config"
 	"bytes"
 	"context"
 	"fmt"
@@ -10,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"1337b04rd/config"
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
@@ -67,6 +68,12 @@ func (s *S3Storage) Upload(ctx context.Context, bucketName string, fileName stri
 	extension := filepath.Ext(fileName)
 	baseName := strings.TrimSuffix(fileName, extension)
 	uniqueFileName := fmt.Sprintf("%s_%d%s", baseName, timestamp, extension)
+
+	s.logger.Info("starting image upload",
+		slog.String("bucket", bucketName),
+		slog.String("original_filename", fileName),
+		slog.String("unique_filename", uniqueFileName),
+		slog.Int("size", len(fileData)))
 
 	// Determine Content-Type
 	contentType := getContentType(extension)
@@ -161,7 +168,7 @@ func (s *S3Storage) generatePublicURL(bucketName, fileName string) string {
 	// Replace "minio" with "localhost" for browser access
 	publicHost := strings.Replace(s.config.Endpoint, "minio", "localhost", 1)
 
-	return fmt.Sprintf("%s://%s/%s/%s", scheme, publicHost, bucketName, url.QueryEscape(fileName))
+	return fmt.Sprintf("%s://%s/%s/%s", scheme, publicHost, bucketName, url.PathEscape(fileName))
 }
 
 // getContentType determines Content-Type by file extension

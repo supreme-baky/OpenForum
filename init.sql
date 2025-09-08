@@ -1,5 +1,7 @@
--- Включение расширения для UUID
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+-- Clean up the database
+DROP TABLE IF EXISTS posts;
+DROP TABLE IF EXISTS comments;
+DROP TABLE IF EXISTS sessions;
 
 -- Создание таблицы постов
 CREATE TABLE IF NOT EXISTS posts (
@@ -69,32 +71,27 @@ CREATE TRIGGER trigger_update_post_last_activity
 
 INSERT INTO posts (title, text, user_name, user_avatar, image_url, is_archived)
 VALUES
-('First Post', 'This is the first post in our blog.', 'Alice', 'https://example.com/avatars/alice.png', 'https://example.com/images/post1.jpg', FALSE),
-('Second Post', 'Another post, a bit longer text here...', 'Bob', 'https://example.com/avatars/bob.png', '', FALSE),
-('Archived Post', 'This post is archived and should not show in active feed.', 'Charlie', 'https://example.com/avatars/charlie.png', 'https://example.com/images/post2.jpg', TRUE);
+('First Post', 'Wubba Lubba Dub Dub! Welcome to the board.', 'Rick Sanchez', 'https://rickandmortyapi.com/api/character/avatar/1.jpeg', 'https://rickandmortyapi.com/api/character/avatar/2.jpeg', FALSE),
+('Second Post', 'Aw jeez, another thread...', 'Morty Smith', 'https://rickandmortyapi.com/api/character/avatar/2.jpeg', '', FALSE),
+('Archived Post', 'This thread is archived, no new comments.', 'Summer Smith', 'https://rickandmortyapi.com/api/character/avatar/3.jpeg', 'https://rickandmortyapi.com/api/character/avatar/4.jpeg', TRUE);
 
 -- Comments on First Post
 INSERT INTO comments (text, post_id, user_name, user_avatar)
 VALUES
-('Great post! Thanks for sharing.', (SELECT id FROM posts WHERE title = 'First Post'), 'Dave', 'https://example.com/avatars/dave.png'),
-('I totally agree with you.', (SELECT id FROM posts WHERE title = 'First Post'), 'Eve', 'https://example.com/avatars/eve.png');
+('Classic Rick!', (SELECT id FROM posts WHERE title = 'First Post'), 'Beth Smith', 'https://rickandmortyapi.com/api/character/avatar/4.jpeg'),
+('Morty, stop posting weird stuff!', (SELECT id FROM posts WHERE title = 'Second Post'), 'Jerry Smith', 'https://rickandmortyapi.com/api/character/avatar/5.jpeg');
 
 -- Reply to a comment
 INSERT INTO comments (text, post_id, parent_comment_id, user_name, user_avatar)
 VALUES
-('Glad you liked it!', 
- (SELECT id FROM posts WHERE title = 'First Post'), 
- (SELECT id FROM comments WHERE text = 'Great post! Thanks for sharing.' LIMIT 1),
- 'Alice', 'https://example.com/avatars/alice.png');
-
--- Comment on Second Post
-INSERT INTO comments (text, post_id, user_name, user_avatar)
-VALUES
-('Looking forward to more posts.', (SELECT id FROM posts WHERE title = 'Second Post'), 'Frank', 'https://example.com/avatars/frank.png');
+('I do what I want, Jerry!', 
+ (SELECT id FROM posts WHERE title = 'Second Post'),
+ (SELECT id FROM comments WHERE text = 'Morty, stop posting weird stuff!' LIMIT 1),
+ 'Morty Smith', 'https://rickandmortyapi.com/api/character/avatar/2.jpeg');
 
 -- Sample sessions with tokens
 INSERT INTO sessions (token, user_name, user_avatar, custom_name, expires_at)
 VALUES
-('token_alice_123', 'Alice', 'https://example.com/avatars/alice.png', 'alice_session', NOW() + INTERVAL '1 week'),
-('token_bob_456', 'Bob', 'https://example.com/avatars/bob.png', NULL, NOW() + INTERVAL '1 week'),
-('token_charlie_789', 'Charlie', 'https://example.com/avatars/charlie.png', 'charlie_session', NOW() + INTERVAL '1 week');
+('token_rick_123', 'Rick Sanchez', 'https://rickandmortyapi.com/api/character/avatar/1.jpeg', 'rick_session', NOW() + INTERVAL '1 week'),
+('token_morty_456', 'Morty Smith', 'https://rickandmortyapi.com/api/character/avatar/2.jpeg', NULL, NOW() + INTERVAL '1 week'),
+('token_summer_789', 'Summer Smith', 'https://rickandmortyapi.com/api/character/avatar/3.jpeg', 'summer_session', NOW() + INTERVAL '1 week');

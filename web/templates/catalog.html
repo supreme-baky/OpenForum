@@ -73,8 +73,6 @@
                 <a href="/post/{{.ID}}">
                     {{if .ImageURL}}
                     <img src="{{.ImageURL}}" alt="Post Image" onload="this.style.opacity=1" onerror="this.src='data:image/svg+xml;base64,PHN2ZyBmaWxsPSJub25lIiB2aWV3Qm94PSIwIDAgMTg5IDUzIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPg=='; this.alt='Image failed to load';">
-                    {{else}}
-                    <img src="data:image/svg+xml;base64,PHN2ZyBmaWxsPSJub25lIiB2aWV3Qm94PSIwIDAgMTg5IDUzIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPg..." alt="No image">
                     {{end}}
                     <h3>{{.Title}}</h3>
                 </a>
