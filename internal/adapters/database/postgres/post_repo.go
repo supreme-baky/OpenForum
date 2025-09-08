@@ -21,30 +21,41 @@ func NewPostRepo(db *DB) *PostRepository {
 
 // Save сохраняет пост в базу данных
 func (r *PostRepository) Save(ctx context.Context, post *domain.Post) error {
-	// Insert new post
-	query := `
-		INSERT INTO posts (title, text, user_name, user_avatar, image_url, created_at, updated_at, last_activity, is_archived)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-		RETURNING id`
-
 	now := time.Now()
 	if post.CreatedAt.IsZero() {
 		post.CreatedAt = now
 	}
-	if post.UpdatedAt.IsZero() {
-		post.UpdatedAt = now
-	}
+	post.UpdatedAt = now
 	if post.LastActivity.IsZero() {
 		post.LastActivity = now
 	}
 
-	err := r.db.QueryRowContext(
-		ctx, query,
-		post.Title, post.Text, post.UserName, post.UserAvatar, post.ImageURL,
-		post.CreatedAt, post.UpdatedAt, post.LastActivity, post.IsArchived,
-	).Scan(&post.ID)
+	if post.ID == 0 {
+		// New post -> INSERT
+		query := `
+			INSERT INTO posts (title, text, user_name, user_avatar, image_url,
+			                   created_at, updated_at, last_activity, is_archived)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			RETURNING id`
+		return r.db.QueryRowContext(ctx, query,
+			post.Title, post.Text, post.UserName, post.UserAvatar, post.ImageURL,
+			post.CreatedAt, post.UpdatedAt, post.LastActivity, post.IsArchived,
+		).Scan(&post.ID)
+	}
+
+	// Existing post -> UPDATE
+	query := `
+		UPDATE posts
+		SET title = $1, text = $2, user_name = $3, user_avatar = $4,
+		    image_url = $5, updated_at = $6, last_activity = $7, is_archived = $8
+		WHERE id = $9`
+	_, err := r.db.ExecContext(ctx, query,
+		post.Title, post.Text, post.UserName, post.UserAvatar,
+		post.ImageURL, post.UpdatedAt, post.LastActivity, post.IsArchived,
+		post.ID,
+	)
 	if err != nil {
-		return fmt.Errorf("failed to save post: %w", err)
+		return fmt.Errorf("failed to update post: %w", err)
 	}
 
 	return nil
@@ -107,20 +118,32 @@ func (r *PostRepository) FindAllArchived(ctx context.Context) ([]*domain.Post, e
 }
 
 // GetPostsForCleanup возвращает посты, которые нужно архивировать
-func (r *PostRepository) GetPostsForCleanup(ctx context.Context, noCommentsLifetime, withCommentsLifetime time.Duration) ([]*domain.Post, error) {
+func (r *PostRepository) GetPostsForCleanup(
+	ctx context.Context,
+	noCommentsLifetime, withCommentsLifetime time.Duration,
+) ([]*domain.Post, error) {
+
 	query := `
-		SELECT p.id, p.title, p.text, p.user_name, p.user_avatar, p.image_url, p.created_at, p.updated_at, p.last_activity, p.is_archived,
-               COALESCE(MAX(c.created_at), p.created_at) as latest_activity,
-               COUNT(c.id) as comment_count
+        SELECT DISTINCT ON (p.id)
+            p.id, p.title, p.text, p.user_name, p.user_avatar, p.image_url,
+            p.created_at, p.updated_at, p.last_activity, p.is_archived,
+            COALESCE(MAX(c.created_at), p.created_at) AS latest_activity,
+            COUNT(c.id) AS comment_count
         FROM posts p
         LEFT JOIN comments c ON p.id = c.post_id
         WHERE p.is_archived = false
-        GROUP BY p.id, p.title, p.text, p.user_name, p.user_avatar, p.image_url, p.created_at, p.updated_at, p.last_activity, p.is_archived
-        HAVING 
-            (COUNT(c.id) = 0 AND p.created_at < NOW() - INTERVAL '%d seconds') OR
-            (COUNT(c.id) > 0 AND COALESCE(MAX(c.created_at), p.created_at) < NOW() - INTERVAL '%d seconds')`
+        GROUP BY p.id, p.title, p.text, p.user_name, p.user_avatar,
+                 p.image_url, p.created_at, p.updated_at, p.last_activity, p.is_archived
+        HAVING
+            (COUNT(c.id) = 0 AND p.created_at < NOW() - INTERVAL '%d seconds')
+            OR
+            (COUNT(c.id) > 0 AND COALESCE(MAX(c.created_at), p.created_at) < NOW() - INTERVAL '%d seconds')
+        ORDER BY p.id, latest_activity DESC`
 
-	formattedQuery := fmt.Sprintf(query, int(noCommentsLifetime.Seconds()), int(withCommentsLifetime.Seconds()))
+	formattedQuery := fmt.Sprintf(query,
+		int(noCommentsLifetime.Seconds()),
+		int(withCommentsLifetime.Seconds()),
+	)
 
 	rows, err := r.db.QueryContext(ctx, formattedQuery)
 	if err != nil {
@@ -143,7 +166,7 @@ func (r *PostRepository) GetPostsForCleanup(ctx context.Context, noCommentsLifet
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan post: %w", err)
 		}
-		// Handle nullable image URL
+
 		if imageURL.Valid {
 			post.ImageURL = imageURL.String
 		} else {
@@ -151,6 +174,10 @@ func (r *PostRepository) GetPostsForCleanup(ctx context.Context, noCommentsLifet
 		}
 
 		posts = append(posts, &post)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating over rows: %w", err)
 	}
 
 	return posts, nil
