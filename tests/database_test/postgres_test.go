@@ -1,9 +1,10 @@
 package database
 
 import (
-	"1337b04rd/config"
 	"log/slog"
 	"testing"
+
+	"1337b04rd/config"
 
 	database "1337b04rd/internal/adapters/database/postgres"
 

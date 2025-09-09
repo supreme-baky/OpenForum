@@ -1,12 +1,13 @@
 package database
 
 import (
-	"1337b04rd/config"
 	"context"
 	"database/sql"
 	"fmt"
 	"log/slog"
 	"time"
+
+	"1337b04rd/config"
 
 	_ "github.com/lib/pq" // PostgreSQL драйвер
 )
@@ -27,7 +28,7 @@ func NewPostgresConnection(cfg *config.DatabaseConfig, logger *slog.Logger) (*DB
 		slog.String("database", cfg.DBName),
 	)
 
-	// Открываем соединение (ИСПРАВЛЕНО!)
+	// Открываем соединение 
 	db, err := SqlOpen("postgres", cfg.GetDSN())
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database connection: %w", err)

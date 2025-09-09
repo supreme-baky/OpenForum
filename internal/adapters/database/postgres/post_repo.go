@@ -122,7 +122,6 @@ func (r *PostRepository) GetPostsForCleanup(
 	ctx context.Context,
 	noCommentsLifetime, withCommentsLifetime time.Duration,
 ) ([]*domain.Post, error) {
-
 	query := `
         SELECT DISTINCT ON (p.id)
             p.id, p.title, p.text, p.user_name, p.user_avatar, p.image_url,

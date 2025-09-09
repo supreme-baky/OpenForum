@@ -1,11 +1,12 @@
 package database
 
 import (
-	database "1337b04rd/internal/adapters/database/postgres"
-	"1337b04rd/internal/domain"
 	"log/slog"
 	"testing"
 	"time"
+
+	database "1337b04rd/internal/adapters/database/postgres"
+	"1337b04rd/internal/domain"
 
 	_ "github.com/lib/pq"
 )

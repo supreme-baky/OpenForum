@@ -1,10 +1,11 @@
 package database
 
 import (
-	"1337b04rd/internal/domain"
 	"log/slog"
 	"testing"
 	"time"
+
+	"1337b04rd/internal/domain"
 
 	_ "github.com/lib/pq"
 )

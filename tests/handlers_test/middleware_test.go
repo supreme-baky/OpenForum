@@ -1,15 +1,16 @@
 package handlers_test
 
 import (
-	"1337b04rd/config"
-	"1337b04rd/internal/adapters/handlers"
-	"1337b04rd/internal/domain"
 	"context"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"1337b04rd/config"
+	"1337b04rd/internal/adapters/handlers"
+	"1337b04rd/internal/domain"
 )
 
 func TestNewSessionMiddleware(t *testing.T) {

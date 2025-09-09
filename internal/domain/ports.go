@@ -6,7 +6,6 @@ import (
 )
 
 // PostRepository определяет контракт для работы с хранилищем постов.
-// Любая база данных (PostgreSQL, SQLite, in-memory mock) должна реализовать этот интерфейс.
 type PostRepository interface {
 	Save(ctx context.Context, post *Post) error
 	FindByID(ctx context.Context, id int64) (*Post, error)
