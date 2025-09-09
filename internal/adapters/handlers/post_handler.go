@@ -15,17 +15,19 @@ import (
 
 // PostHandler отвечает за маршруты, связанные с постами
 type PostHandler struct {
-	postService *service.PostService
-	templates   *template.Template
-	logger      *slog.Logger
+	postService  *service.PostService
+	templates    *template.Template
+	logger       *slog.Logger
+	errorHandler *ErrorHandler
 }
 
 // NewPostHandler конструктор
-func NewPostHandler(postService *service.PostService, tmpl *template.Template, logger *slog.Logger) *PostHandler {
+func NewPostHandler(postService *service.PostService, tmpl *template.Template, logger *slog.Logger, errorHandler *ErrorHandler) *PostHandler {
 	return &PostHandler{
-		postService: postService,
-		templates:   tmpl,
-		logger:      logger,
+		postService:  postService,
+		templates:    tmpl,
+		logger:       logger,
+		errorHandler: errorHandler,
 	}
 }
 
@@ -38,7 +40,7 @@ func (h *PostHandler) Catalog(w http.ResponseWriter, r *http.Request) {
 	posts, err := h.postService.GetAllActivePosts(r.Context())
 	if err != nil {
 		h.logger.Error("failed to load posts", slog.Any("err", err))
-		http.Error(w, "failed to load posts", http.StatusInternalServerError)
+		h.errorHandler.HandleError(w, r, "failed to load posts", http.StatusInternalServerError)
 		return
 	}
 
@@ -46,7 +48,7 @@ func (h *PostHandler) Catalog(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.templates.ExecuteTemplate(w, "catalog.html", posts); err != nil {
 		h.logger.Error("template error", slog.Any("err", err))
-		http.Error(w, "template error", http.StatusInternalServerError)
+		h.errorHandler.HandleError(w, r, "template error", http.StatusInternalServerError)
 	}
 }
 
@@ -56,21 +58,21 @@ func (h *PostHandler) PostByID(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	if len(path) < 7 { // "/post/" is 6 characters
 		h.logger.Warn("invalid post path", slog.String("path", path))
-		http.NotFound(w, r)
+		h.errorHandler.Handle404(w, r)
 		return
 	}
 
 	idStr := path[6:] // Remove "/post/" prefix
 	if idStr == "" {
 		h.logger.Warn("empty post id")
-		http.NotFound(w, r)
+		h.errorHandler.Handle404(w, r)
 		return
 	}
 
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
 		h.logger.Warn("invalid post id", slog.String("id", idStr))
-		http.NotFound(w, r)
+		h.errorHandler.Handle404(w, r)
 		return
 	}
 
@@ -79,7 +81,7 @@ func (h *PostHandler) PostByID(w http.ResponseWriter, r *http.Request) {
 	post, comments, err := h.postService.GetPostWithComments(r.Context(), id)
 	if err != nil || post == nil {
 		h.logger.Warn("post not found", slog.Int64("id", id))
-		http.NotFound(w, r)
+		h.errorHandler.Handle404(w, r)
 		return
 	}
 
@@ -123,7 +125,7 @@ func (h *PostHandler) PostByID(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.templates.ExecuteTemplate(w, "post.html", data); err != nil {
 		h.logger.Error("template error", slog.Any("err", err))
-		http.Error(w, "template error", http.StatusInternalServerError)
+		h.errorHandler.HandleError(w, r, "template error", http.StatusInternalServerError)
 	}
 }
 
@@ -135,12 +137,12 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		if err := h.templates.ExecuteTemplate(w, "create-post.html", nil); err != nil {
 			h.logger.Error("template error", slog.Any("err", err))
-			http.Error(w, "template error", http.StatusInternalServerError)
+			h.errorHandler.HandleError(w, r, "template error", http.StatusInternalServerError)
 		}
 	case http.MethodPost:
 		if err := r.ParseMultipartForm(10 << 20); err != nil { // 10 MB max
 			h.logger.Warn("invalid form submission", slog.Any("err", err))
-			http.Error(w, "invalid form", http.StatusBadRequest)
+			h.errorHandler.HandleError(w, r, "invalid form", http.StatusBadRequest)
 			return
 		}
 
@@ -159,7 +161,7 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusBadRequest)
 			if err := h.templates.ExecuteTemplate(w, "create-post.html", data); err != nil {
 				h.logger.Error("template error", slog.Any("err", err))
-				http.Error(w, "template error", http.StatusInternalServerError)
+				h.errorHandler.HandleError(w, r, "template error", http.StatusInternalServerError)
 			}
 			return
 		}
@@ -215,7 +217,7 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 
 		if err := h.postService.CreatePost(r.Context(), post); err != nil {
 			h.logger.Error("failed to create post", slog.Any("err", err))
-			http.Error(w, "failed to create post", http.StatusInternalServerError)
+			h.errorHandler.HandleError(w, r, "failed to create post", http.StatusInternalServerError)
 			return
 		}
 
@@ -225,7 +227,7 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, fmt.Sprintf("/post/%d", post.ID), http.StatusSeeOther)
 	default:
 		h.logger.Warn("method not allowed", slog.String("method", r.Method))
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		h.errorHandler.HandleError(w, r, "method not allowed", http.StatusMethodNotAllowed)
 	}
 }
 
@@ -236,7 +238,7 @@ func (h *PostHandler) Archive(w http.ResponseWriter, r *http.Request) {
 	posts, err := h.postService.GetAllArchivedPosts(r.Context())
 	if err != nil {
 		h.logger.Error("failed to load archive", slog.Any("err", err))
-		http.Error(w, "failed to load archive", http.StatusInternalServerError)
+		h.errorHandler.HandleError(w, r, "failed to load archive", http.StatusInternalServerError)
 		return
 	}
 
@@ -244,7 +246,7 @@ func (h *PostHandler) Archive(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.templates.ExecuteTemplate(w, "archive.html", posts); err != nil {
 		h.logger.Error("template error", slog.Any("err", err))
-		http.Error(w, "template error", http.StatusInternalServerError)
+		h.errorHandler.HandleError(w, r, "template error", http.StatusInternalServerError)
 	}
 }
 
@@ -254,21 +256,21 @@ func (h *PostHandler) ArchiveByID(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	if len(path) < 15 { // "/archive/post/" is 14 characters
 		h.logger.Warn("invalid archive post path", slog.String("path", path))
-		http.NotFound(w, r)
+		h.errorHandler.Handle404(w, r)
 		return
 	}
 
 	idStr := path[14:] // Remove "/archive/post/" prefix
 	if idStr == "" {
 		h.logger.Warn("empty archive post id")
-		http.NotFound(w, r)
+		h.errorHandler.Handle404(w, r)
 		return
 	}
 
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
 		h.logger.Warn("invalid archive post id", slog.String("id", idStr))
-		http.NotFound(w, r)
+		h.errorHandler.Handle404(w, r)
 		return
 	}
 
@@ -278,7 +280,7 @@ func (h *PostHandler) ArchiveByID(w http.ResponseWriter, r *http.Request) {
 	post, comments, err := h.postService.GetPostWithComments(r.Context(), id)
 	if err != nil || post == nil {
 		h.logger.Warn("archive post not found", slog.Int64("id", id))
-		http.NotFound(w, r)
+		h.errorHandler.Handle404(w, r)
 		return
 	}
 
@@ -297,6 +299,6 @@ func (h *PostHandler) ArchiveByID(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.templates.ExecuteTemplate(w, "archive-post.html", data); err != nil {
 		h.logger.Error("template error", slog.Any("err", err))
-		http.Error(w, "template error", http.StatusInternalServerError)
+		h.errorHandler.HandleError(w, r, "template error", http.StatusInternalServerError)
 	}
 }

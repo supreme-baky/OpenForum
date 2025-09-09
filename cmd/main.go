@@ -86,8 +86,8 @@ Options:
 	}
 	// Construct sub-handlers
 	errorHandler := handlers.NewErrorHandler(tmpl, logger)
-	postHandler := handlers.NewPostHandler(postService, tmpl, logger)
-	commentHandler := handlers.NewCommentHandler(postService, tmpl, logger)
+	postHandler := handlers.NewPostHandler(postService, tmpl, logger, errorHandler)
+	commentHandler := handlers.NewCommentHandler(postService, tmpl, logger, errorHandler)
 
 	// Aggregate handler
 	handler := handlers.NewHandler(postHandler, commentHandler, errorHandler)

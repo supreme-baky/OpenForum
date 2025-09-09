@@ -14,16 +14,18 @@ import (
 )
 
 type CommentHandler struct {
-	postService *service.PostService
-	templates   *template.Template
-	logger      *slog.Logger
+	postService  *service.PostService
+	templates    *template.Template
+	logger       *slog.Logger
+	errorHandler *ErrorHandler
 }
 
-func NewCommentHandler(postService *service.PostService, tmpl *template.Template, logger *slog.Logger) *CommentHandler {
+func NewCommentHandler(postService *service.PostService, tmpl *template.Template, logger *slog.Logger, errorHandler *ErrorHandler) *CommentHandler {
 	return &CommentHandler{
-		postService: postService,
-		templates:   tmpl,
-		logger:      logger,
+		postService:  postService,
+		templates:    tmpl,
+		logger:       logger,
+		errorHandler: errorHandler,
 	}
 }
 
@@ -35,14 +37,14 @@ func (h *CommentHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 
 	if r.Method != http.MethodPost {
 		h.logger.Warn("method not allowed for create comment", slog.String("method", r.Method))
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		h.errorHandler.HandleError(w, r, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 	// Get session from context
 	session, hasSession := GetSessionFromContext(r.Context())
 	if !hasSession || session == nil {
 		h.logger.Error("no session found in context for comment creation")
-		http.Error(w, "session required", http.StatusUnauthorized)
+		h.errorHandler.HandleError(w, r, "session required", http.StatusUnauthorized)
 		return
 	}
 
@@ -52,7 +54,7 @@ func (h *CommentHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 
 	if err := r.ParseForm(); err != nil {
 		h.logger.Warn("invalid form submission", slog.Any("err", err))
-		http.Error(w, "invalid form", http.StatusBadRequest)
+		h.errorHandler.HandleError(w, r, "invalid form", http.StatusBadRequest)
 		return
 	}
 
@@ -71,14 +73,14 @@ func (h *CommentHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 	// Validate required fields
 	if text == "" {
 		h.logger.Warn("missing text in comment creation")
-		http.Error(w, "comment text is required", http.StatusBadRequest)
+		h.errorHandler.HandleError(w, r, "comment text is required", http.StatusBadRequest)
 		return
 	}
 
 	postID, err := strconv.ParseInt(postIDStr, 10, 64)
 	if err != nil {
 		h.logger.Warn("invalid post id in comment creation", slog.String("post_id", postIDStr))
-		http.Error(w, "invalid post id", http.StatusBadRequest)
+		h.errorHandler.HandleError(w, r, "invalid post id", http.StatusBadRequest)
 		return
 	}
 
@@ -86,19 +88,19 @@ func (h *CommentHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 	post, err := h.postService.GetPostByID(r.Context(), postID)
 	if err != nil {
 		h.logger.Error("failed to get post for comment validation", slog.Any("err", err))
-		http.Error(w, "Post not found", http.StatusNotFound)
+		h.errorHandler.HandleError(w, r, "Post not found", http.StatusNotFound)
 		return
 	}
 
 	if post == nil {
 		h.logger.Warn("post not found for comment", slog.Int64("post_id", postID))
-		http.Error(w, "Post not found", http.StatusNotFound)
+		h.errorHandler.HandleError(w, r, "Post not found", http.StatusNotFound)
 		return
 	}
 
 	if post.IsArchived {
 		h.logger.Warn("attempt to comment on archived post", slog.Int64("post_id", postID))
-		http.Error(w, "Cannot comment on archived posts", http.StatusForbidden)
+		h.errorHandler.HandleError(w, r, "Cannot comment on archived posts", http.StatusForbidden)
 		return
 	}
 
@@ -138,7 +140,7 @@ func (h *CommentHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.postService.CreateComment(r.Context(), comment); err != nil {
 		h.logger.Error("failed to create comment", slog.Any("err", err))
-		http.Error(w, "failed to create comment", http.StatusInternalServerError)
+		h.errorHandler.HandleError(w, r, "failed to create comment", http.StatusInternalServerError)
 		return
 	}
 
@@ -159,21 +161,21 @@ func (h *CommentHandler) GetCommentsByPost(w http.ResponseWriter, r *http.Reques
 	postIDStr := r.URL.Query().Get("post_id")
 	if postIDStr == "" {
 		h.logger.Warn("missing post_id parameter")
-		http.Error(w, "post_id parameter is required", http.StatusBadRequest)
+		h.errorHandler.HandleError(w, r, "post_id parameter is required", http.StatusBadRequest)
 		return
 	}
 
 	postID, err := strconv.ParseInt(postIDStr, 10, 64)
 	if err != nil {
 		h.logger.Warn("invalid post_id parameter", slog.String("post_id", postIDStr))
-		http.Error(w, "invalid post_id", http.StatusBadRequest)
+		h.errorHandler.HandleError(w, r, "invalid post_id", http.StatusBadRequest)
 		return
 	}
 
 	_, comments, err := h.postService.GetPostWithComments(r.Context(), postID)
 	if err != nil {
 		h.logger.Error("failed to load comments", slog.Any("err", err), slog.Int64("post_id", postID))
-		http.Error(w, "failed to load comments", http.StatusInternalServerError)
+		h.errorHandler.HandleError(w, r, "failed to load comments", http.StatusInternalServerError)
 		return
 	}
 
@@ -190,7 +192,7 @@ func (h *CommentHandler) ReplyToComment(w http.ResponseWriter, r *http.Request) 
 
 	if r.Method != http.MethodPost {
 		h.logger.Warn("method not allowed for reply", slog.String("method", r.Method))
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		h.errorHandler.HandleError(w, r, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
@@ -198,13 +200,13 @@ func (h *CommentHandler) ReplyToComment(w http.ResponseWriter, r *http.Request) 
 	session, hasSession := GetSessionFromContext(r.Context())
 	if !hasSession || session == nil {
 		h.logger.Error("no session found in context")
-		http.Error(w, "session required", http.StatusUnauthorized)
+		h.errorHandler.HandleError(w, r, "session required", http.StatusUnauthorized)
 		return
 	}
 
 	if err := r.ParseForm(); err != nil {
 		h.logger.Warn("invalid form submission", slog.Any("err", err))
-		http.Error(w, "invalid form", http.StatusBadRequest)
+		h.errorHandler.HandleError(w, r, "invalid form", http.StatusBadRequest)
 		return
 	}
 
@@ -216,21 +218,21 @@ func (h *CommentHandler) ReplyToComment(w http.ResponseWriter, r *http.Request) 
 	// Validate required fields
 	if text == "" {
 		h.logger.Warn("missing text in reply creation")
-		http.Error(w, "reply text is required", http.StatusBadRequest)
+		h.errorHandler.HandleError(w, r, "reply text is required", http.StatusBadRequest)
 		return
 	}
 
 	postID, err := strconv.ParseInt(postIDStr, 10, 64)
 	if err != nil {
 		h.logger.Warn("invalid post id in reply", slog.String("id", postIDStr))
-		http.Error(w, "invalid post id", http.StatusBadRequest)
+		h.errorHandler.HandleError(w, r, "invalid post id", http.StatusBadRequest)
 		return
 	}
 
 	parentID, err := strconv.ParseInt(parentIDStr, 10, 64)
 	if err != nil {
 		h.logger.Warn("invalid parent comment id in reply", slog.String("parent_id", parentIDStr))
-		http.Error(w, "invalid parent comment id", http.StatusBadRequest)
+		h.errorHandler.HandleError(w, r, "invalid parent comment id", http.StatusBadRequest)
 		return
 	}
 
@@ -260,7 +262,7 @@ func (h *CommentHandler) ReplyToComment(w http.ResponseWriter, r *http.Request) 
 
 	if err := h.postService.CreateComment(r.Context(), comment); err != nil {
 		h.logger.Error("failed to create reply", slog.Any("err", err))
-		http.Error(w, "failed to create reply", http.StatusInternalServerError)
+		h.errorHandler.HandleError(w, r, "failed to create reply", http.StatusInternalServerError)
 		return
 	}
 
@@ -279,21 +281,21 @@ func (h *CommentHandler) AllComments(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(r.URL.Path, "/")
 	if len(parts) < 3 {
 		h.logger.Warn("invalid comments path", slog.String("path", r.URL.Path))
-		http.NotFound(w, r)
+		h.errorHandler.Handle404(w, r)
 		return
 	}
 
 	postID, err := strconv.ParseInt(parts[2], 10, 64)
 	if err != nil {
 		h.logger.Warn("invalid post id for comments", slog.String("id", parts[2]))
-		http.NotFound(w, r)
+		h.errorHandler.Handle404(w, r)
 		return
 	}
 
 	post, comments, err := h.postService.GetPostWithComments(r.Context(), postID)
 	if err != nil {
 		h.logger.Error("failed to load comments", slog.Any("err", err), slog.Int64("post_id", postID))
-		http.Error(w, "failed to load comments", http.StatusInternalServerError)
+		h.errorHandler.HandleError(w, r, "failed to load comments", http.StatusInternalServerError)
 		return
 	}
 
@@ -309,6 +311,6 @@ func (h *CommentHandler) AllComments(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.templates.ExecuteTemplate(w, "comments.html", data); err != nil {
 		h.logger.Error("template error", slog.Any("err", err))
-		http.Error(w, "template error", http.StatusInternalServerError)
+		h.errorHandler.HandleError(w, r, "template error", http.StatusInternalServerError)
 	}
 }

@@ -31,7 +31,8 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 			http.Redirect(w, r, "/catalog", http.StatusSeeOther)
 			return
 		}
-		http.NotFound(w, r)
+		// Handle 404 for any unmatched routes
+		h.errorHandler.Handle404(w, r)
 	})
 
 	// ==== Main Pages ====

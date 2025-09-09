@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"log/slog"
 	"time"
 
@@ -100,6 +101,7 @@ func (s *PostService) CleanupExpiredPosts(ctx context.Context, noCommentsLifetim
 		"no_comments_lifetime", noCommentsLifetime.String(),
 		"with_comments_lifetime", withCommentsLifetime.String())
 
+	log.Println()
 	now := time.Now()
 	posts, err := s.postRepo.FindAllActive(ctx)
 	if err != nil {
